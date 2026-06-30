@@ -1,0 +1,366 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: ShopMonitor.io 1.1.1\n"
+"Report-Msgid-Bugs-To: https://www.shopmonitor.io\n"
+"Last-Translator: \n"
+"Language-Team: German\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-03-23T21:50:19+00:00\n"
+"PO-Revision-Date: 2026-03-23T22:26:59+00:00\n"
+"Language: de_DE\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Plugin Name of the plugin
+#. Author of the plugin
+#: shopmonitorio.php
+#: includes/class-shopmonitor-admin.php:471
+#: includes/class-shopmonitor-admin.php:472
+#: includes/class-shopmonitor-widget.php:58
+#: includes/class-shopmonitor-widget.php:78
+msgid "ShopMonitor"
+msgstr "ShopMonitor"
+
+#. Plugin URI of the plugin
+#. Author URI of the plugin
+#: shopmonitorio.php
+msgid "https://www.shopmonitor.io"
+msgstr "https://www.shopmonitor.io"
+
+#. Description of the plugin
+#: shopmonitorio.php
+msgid "Shows your ShopMonitor test status in the WordPress dashboard with links to the web app."
+msgstr "Zeigt den Status deiner ShopMonitor-Tests im WordPress-Dashboard — mit Links zur Weboberflaeche."
+
+#: includes/class-shopmonitor-admin.php:192
+#: includes/class-shopmonitor-api.php:232
+msgid "Invalid test flow ID."
+msgstr "Ungueltige Test-Flow-ID."
+
+#: includes/class-shopmonitor-admin.php:369
+msgid "API key saved successfully."
+msgstr "API-Key erfolgreich gespeichert."
+
+#: includes/class-shopmonitor-admin.php:383
+msgid "Cache cleared. Data reloaded."
+msgstr "Cache wurde geleert. Daten neu geladen."
+
+#: includes/class-shopmonitor-admin.php:450
+msgid "Could not load runs."
+msgstr "Runs konnten nicht geladen werden."
+
+#: includes/class-shopmonitor-admin.php:451
+msgid "Loading runs…"
+msgstr "Lade Runs…"
+
+#: includes/class-shopmonitor-admin.php:486
+msgid "You do not have permission."
+msgstr "Keine Berechtigung."
+
+#: includes/class-shopmonitor-admin.php:552
+msgid "Setup required"
+msgstr "Setup erforderlich"
+
+#. translators: %s: URL to ShopMonitor.io settings (API Keys).
+#: includes/class-shopmonitor-admin.php:558
+#, php-format
+msgid "ShopMonitor is not configured yet (API key missing). Create an API key in <a href=\"%s\" target=\"_blank\" rel=\"noopener noreferrer\">ShopMonitor.io settings</a> (API Keys tab) and enter it below."
+msgstr "ShopMonitor ist noch nicht konfiguriert (API-Key fehlt). Bitte lege einen API-Key in den <a href=\"%s\" target=\"_blank\" rel=\"noopener noreferrer\">Einstellungen auf ShopMonitor.io</a> (Tab „API-Keys“) an und trage ihn unten ein."
+
+#: includes/class-shopmonitor-admin.php:269
+#: includes/class-shopmonitor-admin.php:575
+msgid "API key"
+msgstr "API-Key"
+
+#: includes/class-shopmonitor-admin.php:583
+msgid "Paste API key from ShopMonitor.io"
+msgstr "API-Key aus ShopMonitor.io einfügen"
+
+#: includes/class-shopmonitor-admin.php:585
+msgid "Save and load dashboard"
+msgstr "Speichern und Dashboard laden"
+
+#: includes/class-shopmonitor-admin.php:588
+msgid "Only administrators can enter the API key here. Please contact your site administrator."
+msgstr "Nur Administratoren können den API-Key hier eintragen. Bitte den Administrator der Website kontaktieren."
+
+#: includes/class-shopmonitor-admin.php:599
+#: includes/class-shopmonitor-admin.php:601
+msgid "Search"
+msgstr "Suche"
+
+#: includes/class-shopmonitor-admin.php:600
+msgid "Search website or flow…"
+msgstr "Website oder Flow suchen..."
+
+#: includes/class-shopmonitor-admin.php:606
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+#: includes/class-shopmonitor-admin.php:615
+msgid "Only show this domain"
+msgstr "Zeige nur diese Domain"
+
+#: includes/class-shopmonitor-admin.php:641
+#: includes/class-shopmonitor-widget.php:111
+msgid "Passed"
+msgstr "Passed"
+
+#: includes/class-shopmonitor-admin.php:642
+msgid "Failed"
+msgstr "Failed"
+
+#: includes/class-shopmonitor-admin.php:643
+msgid "Error"
+msgstr "Error"
+
+#: includes/class-shopmonitor-admin.php:644
+msgid "Pending"
+msgstr "Pending"
+
+#: includes/class-shopmonitor-admin.php:663
+#: includes/class-shopmonitor-widget.php:99
+msgid "Websites"
+msgstr "Websites"
+
+#: includes/class-shopmonitor-admin.php:667
+msgid "Test flows"
+msgstr "Test-Flows"
+
+#: includes/class-shopmonitor-admin.php:671
+#: includes/class-shopmonitor-widget.php:107
+msgid "Failures (24h)"
+msgstr "Fehler 24h"
+
+#: includes/class-shopmonitor-admin.php:674
+msgid "Applies to all websites"
+msgstr "Gilt für alle Websites"
+
+#: includes/class-shopmonitor-admin.php:680
+#: includes/class-shopmonitor-widget.php:158
+msgid "Open dashboard"
+msgstr "Dashboard öffnen"
+
+#: includes/class-shopmonitor-admin.php:730
+msgid "Open latest run"
+msgstr "Letzten Run oeffnen"
+
+#: includes/class-shopmonitor-admin.php:730
+msgid "View runs"
+msgstr "Runs ansehen"
+
+#. translators: 1: first row number, 2: last row number, 3: total rows
+#: includes/class-shopmonitor-admin.php:826
+#, php-format
+msgid "Showing %1$d–%2$d of %3$d"
+msgstr "Zeige %1$d–%2$d von %3$d"
+
+#: includes/class-shopmonitor-admin.php:832
+msgid "No items"
+msgstr "Keine Einträge"
+
+#: includes/class-shopmonitor-admin.php:840
+msgid "Rows per page"
+msgstr "Zeilen pro Seite"
+
+#: includes/class-shopmonitor-admin.php:846
+msgid "Apply"
+msgstr "Anwenden"
+
+#: includes/class-shopmonitor-admin.php:875
+msgid "No test flows."
+msgstr "Keine Test-Flows."
+
+#: includes/class-shopmonitor-admin.php:879
+msgid "In ShopMonitor.io"
+msgstr "In ShopMonitor.io"
+
+#: includes/class-shopmonitor-admin.php:910
+msgid "Show or hide recent runs"
+msgstr "Letzte Runs ein- oder ausblenden"
+
+#: includes/class-shopmonitor-admin.php:973
+msgid "Website"
+msgstr "Website"
+
+#: includes/class-shopmonitor-admin.php:974
+msgid "Domain"
+msgstr "Domain"
+
+#: includes/class-shopmonitor-admin.php:975
+msgid "Test flow"
+msgstr "Test-Flow"
+
+#: includes/class-shopmonitor-admin.php:976
+msgid "Last status"
+msgstr "Letzter Status"
+
+#: includes/class-shopmonitor-admin.php:977
+msgid "Last run"
+msgstr "Letzter Lauf"
+
+#: includes/class-shopmonitor-admin.php:978
+msgid "Schedule"
+msgstr "Zeitplan"
+
+#: includes/class-shopmonitor-admin.php:979
+#: includes/class-shopmonitor-admin.php:1103
+msgid "Action"
+msgstr "Aktion"
+
+#: includes/class-shopmonitor-admin.php:985
+msgid "No websites found."
+msgstr "Keine Websites gefunden."
+
+#: includes/class-shopmonitor-admin.php:988
+#: includes/class-shopmonitor-admin.php:992
+msgid "No matches for the current search."
+msgstr "Keine Treffer fuer die aktuelle Suche."
+
+#: includes/class-shopmonitor-admin.php:990
+msgid "No website in ShopMonitor for this WordPress domain."
+msgstr "Keine Website in ShopMonitor fuer diese WordPress-Domain."
+
+#: includes/class-shopmonitor-admin.php:1018
+msgid "None"
+msgstr "Keiner"
+
+#. translators: %d: duration in milliseconds
+#: includes/class-shopmonitor-admin.php:1063
+#, php-format
+msgid "%d ms"
+msgstr "%d ms"
+
+#. translators: %s: seconds, decimal
+#: includes/class-shopmonitor-admin.php:1071
+#, php-format
+msgid "%s s"
+msgstr "%s s"
+
+#: includes/class-shopmonitor-admin.php:1092
+msgid "No runs available."
+msgstr "Keine Runs vorhanden."
+
+#: includes/class-shopmonitor-admin.php:1095
+msgid "Last 10 runs"
+msgstr "Letzte 10 Runs"
+
+#: includes/class-shopmonitor-admin.php:1099
+msgid "Run ID"
+msgstr "Run-ID"
+
+#: includes/class-shopmonitor-admin.php:1100
+msgid "Status"
+msgstr "Status"
+
+#: includes/class-shopmonitor-admin.php:1101
+msgid "Started"
+msgstr "Gestartet"
+
+#: includes/class-shopmonitor-admin.php:1102
+msgid "Duration"
+msgstr "Dauer"
+
+#: includes/class-shopmonitor-admin.php:1129
+msgid "Open"
+msgstr "Oeffnen"
+
+#: includes/class-shopmonitor-api.php:154
+msgid "No API key configured."
+msgstr "Kein API-Key konfiguriert."
+
+#: includes/class-shopmonitor-api.php:183
+msgid "API access denied. Please check your API key."
+msgstr "API-Zugriff verweigert. Bitte API-Key pruefen."
+
+#. translators: %d HTTP status code
+#: includes/class-shopmonitor-api.php:193
+#, php-format
+msgid "API error (HTTP %d)."
+msgstr "API-Fehler (HTTP %d)."
+
+#: includes/class-shopmonitor-api.php:204
+msgid "Invalid API response."
+msgstr "Ungueltige API-Antwort."
+
+#: includes/class-shopmonitor-widget.php:82
+msgid "ShopMonitor is not configured yet (API key missing)."
+msgstr "ShopMonitor ist noch nicht konfiguriert (API-Key fehlt)."
+
+#: includes/class-shopmonitor-widget.php:103
+msgid "Flows"
+msgstr "Flows"
+
+#: includes/class-shopmonitor-widget.php:115
+msgid "Recent runs"
+msgstr "Letzte Laeufe"
+
+#: includes/class-shopmonitor-widget.php:121
+msgid "No runs yet."
+msgstr "Noch keine Laeufe."
+
+#. translators: %s human-readable time difference
+#: includes/class-shopmonitor-widget.php:139
+#, php-format
+msgid "%s ago"
+msgstr "vor %s"
+
+#: includes/class-shopmonitor-widget.php:146
+#, php-format
+msgid "Open run %d in ShopMonitor.io"
+msgstr "Run %d in ShopMonitor.io oeffnen"
+
+#: includes/class-shopmonitor-widget.php:146
+#, php-format
+msgid "Open run %d"
+msgstr "Run %d oeffnen"
+
+#: includes/class-shopmonitor-widget.php:156
+msgid "View all"
+msgstr "Alle anzeigen"
+
+#: includes/class-shopmonitor-admin.php:271
+msgid "wp-config.php"
+msgstr "wp-config.php"
+
+#: includes/class-shopmonitor-admin.php:275
+msgid "Masked API key preview"
+msgstr "Vorschau des maskierten API-Keys"
+
+#: includes/class-shopmonitor-admin.php:290
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: includes/class-shopmonitor-admin.php:296
+msgid "The API key is defined in wp-config.php and overrides the value stored in the database."
+msgstr ""
+"Der API-Key ist in wp-config.php definiert und ueberschreibt den in der "
+"Datenbank gespeicherten Wert."
+
+#: includes/class-shopmonitor-admin.php:300
+msgid "Only administrators can replace the API key."
+msgstr "Nur Administratoren koennen den API-Key ersetzen."
+
+#: includes/class-shopmonitor-admin.php:309
+msgid "Replace API key"
+msgstr "API-Key ersetzen"
+
+#: includes/class-shopmonitor-admin.php:317
+msgid "Paste new API key from ShopMonitor.io"
+msgstr "Neuen API-Key aus ShopMonitor.io einfügen"
+
+#: includes/class-shopmonitor-admin.php:320
+msgid "Save API key"
+msgstr "API-Key speichern"
+
+#: includes/class-shopmonitor-admin.php:322
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: includes/class-shopmonitor-admin.php:358
+msgid "The API key is set in wp-config.php and was not changed. Remove SHOPMONITOR_API_KEY from wp-config.php if you want to store the key in the WordPress database instead."
+msgstr ""
+"Der API-Key ist in wp-config.php gesetzt und wurde nicht geaendert. Entferne "
+"SHOPMONITOR_API_KEY aus wp-config.php, wenn du den Key stattdessen in der "
+"WordPress-Datenbank speichern moechtest."
