@@ -75,6 +75,111 @@ class ShopMonitor_JWT {
 	}
 
 	/**
+	 * Validate an email-control JWT sent by the ShopMonitor worker in the
+	 * `X-ShopMonitor-Auth` request header.
+	 *
+	 * Unlike `validate_bearer_jwt()` this token is NOT one-time: the worker sets it
+	 * as a Playwright extra HTTP header reused on every request within a run.
+	 * Replay protection is handled by the short `exp` claim (~20-minute TTL).
+	 * The claims are verified but NOT consumed from the nonce table.
+	 *
+	 * Returns an associative array with verified claims on success:
+	 *   - emailRouting  (string)  'block' | 'reroute' | 'default'
+	 *   - emailTarget   (string)  sanitized email (meaningful only for 'reroute')
+	 *   - testId        (string)  UUID v4 identifying the run
+	 *
+	 * Returns WP_Error or false on any validation failure. Callers MUST treat all
+	 * non-array returns as "no interception permitted".
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $token Raw JWT string (without 'Bearer ' prefix).
+	 * @return array<string,string>|\WP_Error|false
+	 */
+	public static function validate_email_control_token( $token ) {
+		if ( ! is_string( $token ) || '' === trim( $token ) ) {
+			return false;
+		}
+
+		$key = self::get_public_key();
+		if ( is_wp_error( $key ) ) {
+			return $key;
+		}
+
+		/**
+		 * @since 1.0.6
+		 */
+		$leeway      = (int) apply_filters( 'shopmonitor_jwt_leeway', 5 );
+		JWT::$leeway = max( 0, $leeway );
+
+		$decoded = null;
+		try {
+			$decoded = JWT::decode( $token, new Key( $key, 'RS256' ) );
+		} catch ( \Exception $e ) {
+			delete_transient( self::TRANSIENT_PUBLIC_KEY );
+			$key = self::get_public_key();
+			if ( is_wp_error( $key ) ) {
+				return $key;
+			}
+			try {
+				$decoded = JWT::decode( $token, new Key( $key, 'RS256' ) );
+			} catch ( \Exception $e2 ) {
+				return new \WP_Error(
+					'shopmonitor_email_control_token_invalid',
+					__( 'Invalid or expired email control token.', 'shopmonitorio' ),
+					array( 'status' => 401 )
+				);
+			}
+		}
+
+		$jwt = (array) $decoded;
+
+		if ( empty( $jwt['websiteUrl'] ) || ! is_string( $jwt['websiteUrl'] ) ) {
+			return false;
+		}
+
+		$default_site_url = self::ensure_trailing_slash( (string) get_bloginfo( 'url' ) );
+		/**
+		 * @since 1.0.6
+		 */
+		$site_url = apply_filters( 'shopmonitor_site_url', $default_site_url );
+
+		if ( ! self::origins_match( $site_url, $jwt['websiteUrl'] ) ) {
+			return false;
+		}
+
+		if ( ! empty( $jwt['exp'] ) && (int) $jwt['exp'] < time() ) {
+			return false;
+		}
+
+		$allowed_routing = array( 'block', 'reroute', 'default' );
+		$email_routing   = isset( $jwt['emailRouting'] ) && is_string( $jwt['emailRouting'] )
+			? $jwt['emailRouting']
+			: 'default';
+		if ( ! in_array( $email_routing, $allowed_routing, true ) ) {
+			$email_routing = 'default';
+		}
+
+		$email_target = isset( $jwt['emailTarget'] ) && is_string( $jwt['emailTarget'] )
+			? sanitize_email( trim( $jwt['emailTarget'] ) )
+			: '';
+
+		if ( 'reroute' === $email_routing && ! is_email( $email_target ) ) {
+			return false;
+		}
+
+		$test_id = isset( $jwt['testId'] ) && is_string( $jwt['testId'] )
+			? sanitize_text_field( trim( $jwt['testId'] ) )
+			: '';
+
+		return array(
+			'emailRouting' => $email_routing,
+			'emailTarget'  => $email_target,
+			'testId'       => $test_id,
+		);
+	}
+
+	/**
 	 * Whether string is a UUID (v4-style, case-insensitive).
 	 *
 	 * @param string $value Value.

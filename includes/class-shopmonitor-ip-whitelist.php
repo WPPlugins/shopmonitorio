@@ -18,22 +18,41 @@ class ShopMonitor_IP_Whitelist {
 	const IP_CACHE_TTL  = 12 * HOUR_IN_SECONDS;
 
 	/**
-	 * Header keys to inspect for client IP (first match wins).
+	 * Server key list actually used for IP resolution.
+	 *
+	 * By default only `REMOTE_ADDR` is trusted (proxy headers are client-controlled
+	 * and trivially spoofed). Site owners behind a trusted reverse proxy can extend
+	 * this list via the `shopmonitor_trusted_proxy_headers` filter.
+	 *
+	 * The filter receives an empty array and must return a list of `$_SERVER` keys
+	 * (e.g. `array( 'HTTP_X_FORWARDED_FOR' )`) that their proxy reliably sets.
+	 * REMOTE_ADDR is always appended last and cannot be removed.
+	 *
+	 * @since 1.2.0 Changed default from "all known proxy headers" to REMOTE_ADDR-only.
 	 *
 	 * @return string[]
 	 */
 	public static function get_header_keys_for_ip() {
-		return array(
-			'HTTP_CF_CONNECTING_IP',
-			'HTTP_X_REAL_IP',
-			'HTTP_X_FORWARDED_FOR',
-			'HTTP_X_FORWARDED',
-			'HTTP_CLIENT_IP',
-			'HTTP_X_CLUSTER_CLIENT_IP',
-			'HTTP_FORWARDED_FOR',
-			'HTTP_FORWARDED',
-			'REMOTE_ADDR',
-		);
+		/**
+		 * Opt-in list of trusted reverse-proxy header keys for worker IP detection.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param string[] $headers Empty by default (REMOTE_ADDR only). Extend with
+		 *                          keys such as 'HTTP_X_FORWARDED_FOR' only when a
+		 *                          trusted proxy reliably sets that header.
+		 */
+		$extra = (array) apply_filters( 'shopmonitor_trusted_proxy_headers', array() );
+
+		$allowed = array();
+		foreach ( $extra as $key ) {
+			if ( is_string( $key ) && '' !== $key ) {
+				$allowed[] = strtoupper( sanitize_key( $key ) );
+			}
+		}
+
+		$allowed[] = 'REMOTE_ADDR';
+		return array_values( array_unique( $allowed ) );
 	}
 
 	/**
@@ -89,18 +108,31 @@ class ShopMonitor_IP_Whitelist {
 				continue;
 			}
 			$ip = trim( $ip );
-			if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			// Never add loopback addresses to the remotely-reachable allowlist —
+			// an attacker can spoof X-Forwarded-For to '127.0.0.1' and bypass the
+			// check. Loopback is only meaningful on REMOTE_ADDR when the worker
+			// truly runs on the same host (handled naturally by REMOTE_ADDR).
+			if ( filter_var( $ip, FILTER_VALIDATE_IP ) && ! self::is_loopback_ip( $ip ) ) {
 				$ips[] = $ip;
 			}
 		}
-
-		$ips[] = '::1';
-		$ips[] = '127.0.0.1';
 
 		$ips = array_values( array_unique( $ips ) );
 		set_transient( self::TRANSIENT_IPS, $ips, self::IP_CACHE_TTL );
 
 		return $ips;
+	}
+
+	/**
+	 * Whether an IP address is a loopback address (IPv4 or IPv6).
+	 *
+	 * @param string $ip Validated IP address.
+	 * @return bool
+	 */
+	public static function is_loopback_ip( $ip ) {
+		return '127.0.0.1' === $ip
+			|| '::1' === $ip
+			|| 0 === strpos( $ip, '127.' );
 	}
 
 	/**
@@ -118,7 +150,11 @@ class ShopMonitor_IP_Whitelist {
 	}
 
 	/**
-	 * Best-effort visitor IP if it matches a worker IP (else last seen candidate or empty string).
+	 * Visitor IP if it matches a worker IP, empty string otherwise.
+	 *
+	 * Only inspects header keys returned by {@see get_header_keys_for_ip()}, which
+	 * defaults to REMOTE_ADDR only. Loopback addresses in the request are only
+	 * accepted when REMOTE_ADDR itself is a loopback address.
 	 *
 	 * @return string
 	 */
@@ -128,6 +164,10 @@ class ShopMonitor_IP_Whitelist {
 			return '';
 		}
 
+		$remote_addr = isset( $_SERVER['REMOTE_ADDR'] )
+			? trim( self::get_server_value( 'REMOTE_ADDR' ) )
+			: '';
+
 		foreach ( self::get_header_keys_for_ip() as $key ) {
 			if ( ! isset( $_SERVER[ $key ] ) ) {
 				continue;
@@ -136,7 +176,18 @@ class ShopMonitor_IP_Whitelist {
 			foreach ( explode( ',', $raw ) as $part ) {
 				$ip = trim( $part );
 				$ip = preg_replace( '/:\d{1,5}$/', '', $ip );
-				if ( $ip && filter_var( $ip, FILTER_VALIDATE_IP ) && in_array( $ip, $list, true ) ) {
+				if ( ! $ip || ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+					continue;
+				}
+				if ( self::is_loopback_ip( $ip ) ) {
+					// Only accept loopback when REMOTE_ADDR is itself loopback.
+					// Prevents X-Forwarded-For: 127.0.0.1 spoofing from a remote host.
+					if ( self::is_loopback_ip( $remote_addr ) ) {
+						return sanitize_text_field( $ip );
+					}
+					continue;
+				}
+				if ( in_array( $ip, $list, true ) ) {
 					return sanitize_text_field( $ip );
 				}
 			}

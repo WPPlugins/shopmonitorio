@@ -18,10 +18,13 @@ class ShopMonitor_Test_Context {
 	const POST_TEST_ID   = 'shopmonitor_test_id';
 	const HEADER_TEST_ID = 'HTTP_X_SHOPMONITOR_TEST_ID';
 	const COOKIE_TEST_ID = 'shopmonitor_test_id';
-	/** Playwright extra HTTP header: block | reroute | default (optional). */
-	const HEADER_EMAIL_ROUTING = 'HTTP_X_SHOPMONITOR_EMAIL_ROUTING';
-	/** Playwright extra HTTP header: ShopMonitor notification email for reroute. */
-	const HEADER_EMAIL_TARGET = 'HTTP_X_SHOPMONITOR_EMAIL_TARGET';
+	/**
+	 * Playwright extra HTTP header carrying the RS256 email-control JWT.
+	 * Email routing and target are read ONLY from verified claims in this token.
+	 *
+	 * @since 1.2.0
+	 */
+	const HEADER_AUTH = 'HTTP_X_SHOPMONITOR_AUTH';
 
 	/**
 	 * Default: integrations are off except CF7 (backward compatible).
@@ -46,6 +49,11 @@ class ShopMonitor_Test_Context {
 	/**
 	 * Whether any bypass logic is allowed (master switch).
 	 *
+	 * Defaults to false since 1.2.0 — bypass logic only activates when
+	 * a valid signed token is present (or an opt-in filter is set).
+	 * Pre-1.2.0 sites that relied on the default-true behaviour can
+	 * re-enable via: add_filter( 'shopmonitor_test_context_enabled', '__return_true' );
+	 *
 	 * @return bool
 	 */
 	public static function is_enabled() {
@@ -53,10 +61,11 @@ class ShopMonitor_Test_Context {
 		 * Master switch for ShopMonitor test-context bypasses.
 		 *
 		 * @since 1.0.7
+		 * @since 1.2.0 Default changed from true to false.
 		 *
-		 * @param bool $enabled Default true.
+		 * @param bool $enabled Default false.
 		 */
-		return (bool) apply_filters( 'shopmonitor_test_context_enabled', true );
+		return (bool) apply_filters( 'shopmonitor_test_context_enabled', false );
 	}
 
 	/**
@@ -330,37 +339,29 @@ class ShopMonitor_Test_Context {
 	}
 
 	/**
-	 * Bootstrap: load integration classes (plugins_loaded priority 20).
+	 * Validate the X-ShopMonitor-Auth RS256 token and return email-control claims.
 	 *
-	 * @return void
-	 */
-	/**
-	 * Email routing hint from worker/browser (only meaningful with {@see is_bot_request()}).
+	 * Returns an array with keys 'emailRouting', 'emailTarget', 'testId' on success,
+	 * or null when the header is absent or the token fails validation. All routing/
+	 * target information MUST be sourced from this method — never from raw headers.
 	 *
-	 * @return string block|reroute|default|''
-	 */
-	public static function get_email_routing_from_request() {
-		if ( ! isset( $_SERVER[ self::HEADER_EMAIL_ROUTING ] ) ) {
-			return '';
-		}
-		$raw = trim( sanitize_text_field( wp_unslash( $_SERVER[ self::HEADER_EMAIL_ROUTING ] ) ) );
-		if ( in_array( $raw, array( 'block', 'reroute', 'default' ), true ) ) {
-			return $raw;
-		}
-		return '';
-	}
-
-	/**
-	 * Sanitized target email from X-ShopMonitor-Email-Target header.
+	 * @since 1.2.0
 	 *
-	 * @return string
+	 * @return array<string,string>|null
 	 */
-	public static function get_email_target_from_request() {
-		if ( ! isset( $_SERVER[ self::HEADER_EMAIL_TARGET ] ) ) {
-			return '';
+	public static function get_email_control_claims() {
+		if ( ! isset( $_SERVER[ self::HEADER_AUTH ] ) ) {
+			return null;
 		}
-		$raw = trim( sanitize_text_field( wp_unslash( $_SERVER[ self::HEADER_EMAIL_TARGET ] ) ) );
-		return sanitize_email( $raw );
+		$raw = sanitize_text_field( wp_unslash( $_SERVER[ self::HEADER_AUTH ] ) );
+		if ( '' === trim( $raw ) ) {
+			return null;
+		}
+		$result = ShopMonitor_JWT::validate_email_control_token( trim( $raw ) );
+		if ( ! is_array( $result ) ) {
+			return null;
+		}
+		return $result;
 	}
 
 	public static function load_integrations() {

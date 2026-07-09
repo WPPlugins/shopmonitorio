@@ -2,9 +2,9 @@
 Contributors: winningsolutions
 Tags: woocommerce, monitoring, ecommerce, testing, shop
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,7 +35,7 @@ ShopMonitor.io monitors your websites from the outside – simulating real custo
 = How It Works =
 
 1. Install and activate the plugin
-2. Log in to [ShopMonitor.io](https://app.shopmonitor.io) and add your website
+2. Log in to [ShopMonitor.io](https://www.shopmonitor.io) and add your website
 3. The plugin shows **Connected** status in your WordPress admin once the connection is established
 4. ShopMonitor.io runs automated test flows at your configured intervals
 5. View all monitoring runs, results, and alerts in the ShopMonitor.io web app
@@ -52,7 +52,7 @@ ShopMonitor.io monitors your websites from the outside – simulating real custo
 
 1. Upload the plugin folder to `wp-content/plugins/shopmonitorio` or install the ZIP file in the WordPress Plugins screen.
 2. Activate the plugin.
-3. Log in to [ShopMonitor.io](https://app.shopmonitor.io) and add your website to start monitoring.
+3. Log in to [ShopMonitor.io](https://www.shopmonitor.io) and add your website to start monitoring.
 
 == Frequently Asked Questions ==
 
@@ -82,11 +82,19 @@ You will be alerted via the ShopMonitor.io web app. You can configure notificati
 
 == Screenshots ==
 
-1. WordPress dashboard widget — connection status and active integrations
-2. ShopMonitor admin page — connection status and detected form plugins
-3. ShopMonitor.io web app — monitoring runs and results overview
+1. ShopMonitor.io web app — monitoring runs and results overview
+2. ShopMonitor Plugin — bypass spam detection and show status
+3. Shopmonitor Dashboard — show last runs with status
+4. ShopMonitor run detail — display detailed information of the current test
+
 
 == Changelog ==
+
+= 1.2.0 =
+* Security: hardened the email-interception mechanism — email routing and recipient addresses are now verified via a server-signed RS256 token (X-ShopMonitor-Auth header) instead of plain request headers. Unauthenticated requests can no longer influence mail delivery.
+* Security: IP detection now uses only REMOTE_ADDR by default; proxy headers (X-Forwarded-For, CF-Connecting-IP, etc.) must be explicitly opted in via the new `shopmonitor_trusted_proxy_headers` filter.
+* Security: password-reset, email-change, and existing-user emails are now unconditionally exempt from any block/reroute action, even when a valid token is present.
+* Security: the test-context master switch now defaults to disabled (previously enabled by default).
 
 = 1.1.1 =
 * Form tests: track whether confirmation emails were successfully sent during ShopMonitor test runs
@@ -118,13 +126,3 @@ This plugin connects to the ShopMonitor.io service to display connection status 
 **What data is sent and when:**
 * The plugin may request the ShopMonitor.io public key from the configured API URL to verify inbound requests from the monitoring service
 * During automated test runs initiated by ShopMonitor.io, the service connects to your site and interacts with your store or forms as a real visitor would — no customer data from your store is sent outbound
-
-**Service provider information:**
-* **Service**: ShopMonitor.io
-* **Website**: [https://www.shopmonitor.io](https://www.shopmonitor.io)
-* **Default API domain**: `https://api.shopmonitor.io`
-* **Web app**: `https://app.shopmonitor.io`
-* **Purpose**: Automated outside-in monitoring of WooCommerce checkout flows, contact forms, and login areas
-* **Privacy Policy**: [https://www.winning-solutions.de/datenschutzerklaerung](https://www.winning-solutions.de/datenschutzerklaerung)
-
-

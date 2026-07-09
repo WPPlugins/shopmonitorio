@@ -1,8 +1,17 @@
 <?php
 /**
- * Intercept wp_mail during ShopMonitor test runs (worker IP + test id) using HTTP headers from Playwright.
+ * Intercept wp_mail during ShopMonitor test runs using a server-signed RS256 token.
+ *
+ * Email routing (block/reroute) and the target address are sourced exclusively from
+ * cryptographically verified JWT claims (X-ShopMonitor-Auth header). Raw request
+ * headers never influence recipient addresses.
+ *
+ * Security-critical WordPress emails (password reset, email change) and emails
+ * addressed to existing user accounts are unconditionally protected and will never
+ * be blocked or rerouted, even when a valid token is present.
  *
  * @package ShopMonitor
+ * @since   1.2.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -10,20 +19,71 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Block or reroute shop emails when X-ShopMonitor-Email-* headers are set on bot requests.
+ * Block or reroute shop emails when a valid ShopMonitor email-control JWT is present.
  */
 class ShopMonitor_Email_Interceptor {
+
+	/**
+	 * In-request flag: set to true when WordPress is sending a security-critical email.
+	 * The interceptor refuses to act while this flag is set.
+	 *
+	 * @var bool
+	 */
+	private static $sending_security_email = false;
 
 	/**
 	 * @return void
 	 */
 	public static function init() {
+		// Mark security-critical WordPress email flows so we can hard-exempt them.
+		add_action( 'lostpassword_post', array( __CLASS__, 'mark_security_email' ) );
+		add_action( 'retrieve_password', array( __CLASS__, 'mark_security_email' ) );
+		add_action( 'send_email_change_email', array( __CLASS__, 'mark_security_email' ) );
+		add_action( 'send_password_change_email', array( __CLASS__, 'mark_security_email' ) );
+
 		add_filter( 'pre_wp_mail', array( __CLASS__, 'filter_pre_wp_mail' ), 5, 2 );
 		add_filter( 'wp_mail', array( __CLASS__, 'filter_wp_mail' ), 5, 1 );
 	}
 
 	/**
-	 * Short-circuit mail send when routing is "block" (treated as success, no PHPMailer).
+	 * Set the security-email flag. Called on hooks that precede password-reset and
+	 * email-change emails. Once set within a request, the flag is never cleared.
+	 *
+	 * @return void
+	 */
+	public static function mark_security_email() {
+		self::$sending_security_email = true;
+	}
+
+	/**
+	 * Retrieve and validate the email-control claims for the current request.
+	 * Returns null when the token is absent, invalid, or a security email is in flight.
+	 *
+	 * @return array<string,string>|null
+	 */
+	private static function get_claims() {
+		if ( self::$sending_security_email ) {
+			return null;
+		}
+		return ShopMonitor_Test_Context::get_email_control_claims();
+	}
+
+	/**
+	 * Whether the given email address belongs to an existing WordPress user.
+	 * Recipients that are registered users are never rerouted.
+	 *
+	 * @param string $email Email address.
+	 * @return bool
+	 */
+	private static function is_existing_user_email( $email ) {
+		if ( ! is_email( $email ) ) {
+			return false;
+		}
+		return (bool) get_user_by( 'email', $email );
+	}
+
+	/**
+	 * Short-circuit mail send when routing is "block" (treated as success).
 	 *
 	 * @param mixed $pre  Short-circuit value.
 	 * @param array $atts Mail attributes.
@@ -34,18 +94,18 @@ class ShopMonitor_Email_Interceptor {
 		if ( null !== $pre ) {
 			return $pre;
 		}
-		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
+		$claims = self::get_claims();
+		if ( null === $claims ) {
 			return null;
 		}
-		$routing = ShopMonitor_Test_Context::get_email_routing_from_request();
-		if ( 'block' !== $routing ) {
+		if ( 'block' !== $claims['emailRouting'] ) {
 			return null;
 		}
 		return true;
 	}
 
 	/**
-	 * Rewrite recipients when routing is "reroute" to the ShopMonitor notification address.
+	 * Rewrite recipients to the signed target address when routing is "reroute".
 	 *
 	 * @param array<string,mixed> $args wp_mail args (to, subject, message, headers, attachments).
 	 * @return array<string,mixed>
@@ -54,17 +114,30 @@ class ShopMonitor_Email_Interceptor {
 		if ( ! is_array( $args ) ) {
 			return $args;
 		}
-		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
+		$claims = self::get_claims();
+		if ( null === $claims ) {
 			return $args;
 		}
-		$routing = ShopMonitor_Test_Context::get_email_routing_from_request();
-		if ( 'reroute' !== $routing ) {
+		if ( 'reroute' !== $claims['emailRouting'] ) {
 			return $args;
 		}
-		$target = ShopMonitor_Test_Context::get_email_target_from_request();
+		$target = $claims['emailTarget'];
 		if ( '' === $target || ! is_email( $target ) ) {
 			return $args;
 		}
+
+		// Hard-protect existing user accounts even when a valid token is present.
+		$original_to = isset( $args['to'] ) ? $args['to'] : '';
+		if ( is_array( $original_to ) ) {
+			foreach ( $original_to as $addr ) {
+				if ( self::is_existing_user_email( (string) $addr ) ) {
+					return $args;
+				}
+			}
+		} elseif ( is_string( $original_to ) && self::is_existing_user_email( $original_to ) ) {
+			return $args;
+		}
+
 		$args['to'] = $target;
 		// Avoid duplicate copies to shop addresses via Cc/Bcc during reroute-only sends.
 		if ( isset( $args['headers'] ) && '' !== $args['headers'] ) {
@@ -95,7 +168,7 @@ class ShopMonitor_Email_Interceptor {
 			return $out;
 		}
 		$lines = explode( "\n", str_replace( "\r\n", "\n", (string) $headers ) );
-		$kept    = array();
+		$kept  = array();
 		foreach ( $lines as $line ) {
 			$trim = ltrim( $line );
 			if ( '' === $trim ) {
