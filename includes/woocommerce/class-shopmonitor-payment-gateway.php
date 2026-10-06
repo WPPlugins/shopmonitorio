@@ -66,7 +66,7 @@ class ShopMonitor_Payment_Gateway extends WC_Payment_Gateway {
 		}
 
 		$order->set_payment_method( ShopMonitor_Woo::GATEWAY_ID );
-		$order->update_meta_data( 'payment_made_by', ShopMonitor_Woo::PAYMENT_META_VALUE );
+		ShopMonitor_Woo::apply_test_order_markers( $order );
 		$order->payment_complete();
 		$order->update_status( 'completed' );
 

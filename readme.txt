@@ -2,9 +2,9 @@
 Contributors: winningsolutions
 Tags: woocommerce, monitoring, ecommerce, testing, shop
 Requires at least: 6.0
-Tested up to: 6.8
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,13 @@ You will be alerted via the ShopMonitor.io web app. You can configure notificati
 
 == Changelog ==
 
+= 1.2.2 =
+* WooCommerce test purchases no longer leave an order in the shop. ShopMonitor removes the test order after the run and does not send shop-owner new-order emails.
+* Tested with WordPress 7.1.
+
+= 1.2.1 =
+* Security: tighter checks so only real ShopMonitor monitoring requests get special access. If you are logged in to WordPress, the plugin no longer skips the usual login checks.
+
 = 1.2.0 =
 * Security: hardened the email-interception mechanism — email routing and recipient addresses are now verified via a server-signed RS256 token (X-ShopMonitor-Auth header) instead of plain request headers. Unauthenticated requests can no longer influence mail delivery.
 * Security: IP detection now uses only REMOTE_ADDR by default; proxy headers (X-Forwarded-For, CF-Connecting-IP, etc.) must be explicitly opted in via the new `shopmonitor_trusted_proxy_headers` filter.
@@ -112,6 +119,14 @@ You will be alerted via the ShopMonitor.io web app. You can configure notificati
 
 = 1.0.0 =
 * Initial release
+
+== Upgrade Notice ==
+
+= 1.2.2 =
+Test orders are now removed from WooCommerce after a monitoring run. Shop-owner order emails for those tests stay off.
+
+= 1.2.1 =
+Security update. Please update as soon as you can.
 
 == Privacy Policy ==
 

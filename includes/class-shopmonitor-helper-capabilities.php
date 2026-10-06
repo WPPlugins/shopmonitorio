@@ -29,10 +29,13 @@ class ShopMonitor_Helper_Capabilities {
 			'formidable'         => self::integration_on( 'formidable', array( __CLASS__, 'has_formidable' ) ),
 			'forminator'         => self::integration_on( 'forminator', array( __CLASS__, 'has_forminator' ) ),
 			'wsform'             => self::integration_on( 'wsform', array( __CLASS__, 'has_wsform' ) ),
+			'elementor'          => self::integration_on( 'elementor', array( __CLASS__, 'has_elementor' ) ),
+			'everestforms'       => self::integration_on( 'everestforms', array( __CLASS__, 'has_everest_forms' ) ),
 			'cleantalk'          => self::integration_on( 'cleantalk', array( __CLASS__, 'has_cleantalk' ) ),
 			'security_whitelist' => self::integration_on( 'security_whitelist', array( __CLASS__, 'has_security_plugin' ) ),
 			'woo_captcha'        => self::integration_on( 'woo_captcha', array( __CLASS__, 'has_woo_for_captcha' ) ),
 			'hcaptcha'           => self::integration_on( 'hcaptcha', array( __CLASS__, 'has_hcaptcha' ) ),
+			'force_login'        => self::integration_on( 'force_login', array( __CLASS__, 'has_force_login' ) ),
 		);
 	}
 
@@ -42,7 +45,7 @@ class ShopMonitor_Helper_Capabilities {
 	 * @return string[]
 	 */
 	public static function form_integration_slugs() {
-		return array( 'cf7', 'wpforms', 'gravityforms', 'fluentforms', 'ninjaforms', 'formidable', 'forminator', 'wsform' );
+		return array( 'cf7', 'wpforms', 'gravityforms', 'fluentforms', 'ninjaforms', 'formidable', 'forminator', 'wsform', 'elementor', 'everestforms' );
 	}
 
 	/**
@@ -60,6 +63,8 @@ class ShopMonitor_Helper_Capabilities {
 			'formidable'   => __( 'Formidable Forms', 'shopmonitorio' ),
 			'forminator'   => __( 'Forminator', 'shopmonitorio' ),
 			'wsform'       => __( 'WS Form', 'shopmonitorio' ),
+			'elementor'    => __( 'Elementor Pro Forms', 'shopmonitorio' ),
+			'everestforms' => __( 'Everest Forms', 'shopmonitorio' ),
 		);
 	}
 
@@ -163,6 +168,24 @@ class ShopMonitor_Helper_Capabilities {
 	}
 
 	/**
+	 * Elementor Pro Forms.
+	 *
+	 * @return bool
+	 */
+	public static function has_elementor() {
+		return defined( 'ELEMENTOR_PRO_VERSION' ) || class_exists( '\ElementorPro\Plugin' );
+	}
+
+	/**
+	 * Everest Forms.
+	 *
+	 * @return bool
+	 */
+	public static function has_everest_forms() {
+		return defined( 'EVF_VERSION' ) || class_exists( 'EverestForms' );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public static function has_cleantalk() {
@@ -197,6 +220,15 @@ class ShopMonitor_Helper_Capabilities {
 	 */
 	public static function has_hcaptcha() {
 		return defined( 'HCAPTCHA_VERSION' );
+	}
+
+	/**
+	 * WP Force Login (v_forcelogin_* hooks).
+	 *
+	 * @return bool
+	 */
+	public static function has_force_login() {
+		return function_exists( 'v_forcelogin' );
 	}
 
 	/**

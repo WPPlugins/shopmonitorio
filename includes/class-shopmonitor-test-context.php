@@ -40,10 +40,13 @@ class ShopMonitor_Test_Context {
 		'formidable'          => false,
 		'forminator'          => false,
 		'wsform'              => false,
+		'elementor'           => false,
+		'everestforms'        => false,
 		'cleantalk'           => false,
 		'security_whitelist'  => false,
 		'woo_captcha'         => false,
 		'hcaptcha'            => false,
+		'force_login'         => false,
 	);
 
 	/**
@@ -376,10 +379,13 @@ class ShopMonitor_Test_Context {
 			'class-shopmonitor-formidable-integration.php',
 			'class-shopmonitor-forminator-integration.php',
 			'class-shopmonitor-wsform-integration.php',
+			'class-shopmonitor-elementor-integration.php',
+			'class-shopmonitor-everest-forms-integration.php',
 			'class-shopmonitor-cleantalk-integration.php',
 			'class-shopmonitor-security-whitelist-integration.php',
 			'class-shopmonitor-woo-captcha-integration.php',
 			'class-shopmonitor-hcaptcha-integration.php',
+			'class-shopmonitor-force-login-integration.php',
 		);
 
 		foreach ( $files as $file ) {
@@ -416,6 +422,12 @@ class ShopMonitor_Test_Context {
 		if ( class_exists( 'ShopMonitor_WSForm_Integration', false ) ) {
 			ShopMonitor_WSForm_Integration::init();
 		}
+		if ( class_exists( 'ShopMonitor_Elementor_Integration', false ) ) {
+			ShopMonitor_Elementor_Integration::init();
+		}
+		if ( class_exists( 'ShopMonitor_Everest_Forms_Integration', false ) ) {
+			ShopMonitor_Everest_Forms_Integration::init();
+		}
 		if ( class_exists( 'ShopMonitor_CleanTalk_Integration', false ) ) {
 			ShopMonitor_CleanTalk_Integration::init();
 		}
@@ -427,6 +439,9 @@ class ShopMonitor_Test_Context {
 		}
 		if ( class_exists( 'ShopMonitor_HCaptcha_Integration', false ) ) {
 			ShopMonitor_HCaptcha_Integration::init();
+		}
+		if ( class_exists( 'ShopMonitor_Force_Login_Integration', false ) ) {
+			ShopMonitor_Force_Login_Integration::init();
 		}
 	}
 }

@@ -68,7 +68,7 @@ class ShopMonitor_Installer {
 		if ( ! wp_next_scheduled( ShopMonitor_Nonce::CRON_HOOK ) ) {
 			ShopMonitor_Nonce::schedule_cron();
 		}
-		if ( class_exists( 'ShopMonitor_Woo' ) && ! wp_next_scheduled( ShopMonitor_Woo::CRON_ROTATE_USER ) ) {
+		if ( class_exists( 'ShopMonitor_Woo' ) && ( ! wp_next_scheduled( ShopMonitor_Woo::CRON_ROTATE_USER ) || ! wp_next_scheduled( ShopMonitor_Woo::CRON_CLEANUP_ORPHANS ) ) ) {
 			ShopMonitor_Woo::schedule_cron();
 		}
 	}

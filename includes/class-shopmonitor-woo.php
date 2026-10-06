@@ -16,12 +16,29 @@ class ShopMonitor_Woo {
 
 	const GATEWAY_ID          = 'shopmonitor_test';
 	const PAYMENT_META_VALUE  = 'shopmonitor';
+	const TEST_ID_META        = 'shopmonitor_test_id';
 	const USER_META_FLAG      = 'shopmonitor_test_user';
 	const OPTION_TEST_PRODUCT = 'shopmonitor_woo_test_product_id';
 	const OPTION_TEST_USER    = 'shopmonitor_test_user';
 
 	const TEST_PRODUCT_NAME = 'ShopMonitor Testing Product';
 	const CRON_ROTATE_USER  = 'shopmonitor_rotate_test_user_password';
+	const CRON_CLEANUP_ORPHANS = 'shopmonitor_cleanup_orphan_test_orders';
+	const ORPHAN_MIN_AGE_SECONDS = 1800;
+
+	/**
+	 * Early stamp so Mailchimp / webhooks see payment_made_by before they run.
+	 *
+	 * @var int
+	 */
+	const STAMP_PRIORITY = 1;
+
+	/**
+	 * Transient prefix for deleted test orders (order.deleted webhook suppression).
+	 *
+	 * @var string
+	 */
+	const DELETED_ORDER_TRANSIENT_PREFIX = 'shopmonitor_deleted_test_order_';
 
 	/**
 	 * Bootstrap Woo hooks when WooCommerce is active.
@@ -36,8 +53,27 @@ class ShopMonitor_Woo {
 		require_once SHOPMONITOR_PLUGIN_DIR . 'includes/woocommerce/class-shopmonitor-payment-gateway.php';
 		add_filter( 'woocommerce_payment_gateways', array( __CLASS__, 'add_payment_gateway' ), 20, 1 );
 		add_action( 'woocommerce_blocks_loaded', array( __CLASS__, 'register_blocks_integration' ) );
-		
+
+		add_filter( 'woocommerce_webhook_should_deliver', array( __CLASS__, 'filter_webhook_should_deliver' ), 10, 3 );
+		add_filter( 'mailchimp_should_push_order', array( __CLASS__, 'filter_mailchimp_should_push_order' ), 10, 1 );
+		add_action( 'init', array( __CLASS__, 'mailchimp_killswitch' ), 99 );
+
+		add_filter( 'woocommerce_rest_orders_prepare_object_query', array( __CLASS__, 'filter_rest_orders_query' ), 10, 2 );
+		add_filter( 'woocommerce_rest_shop_order_object_query', array( __CLASS__, 'filter_rest_orders_query' ), 10, 2 );
+
+		add_filter( 'query_loop_block_query_vars', array( __CLASS__, 'filter_exclude_test_product_query' ), 10, 1 );
+		add_filter( 'qi_addons_for_elementor_filter_query_params', array( __CLASS__, 'filter_exclude_test_product_query' ), 10, 1 );
+
+		add_action( 'woocommerce_new_order', array( __CLASS__, 'stamp_order_meta' ), self::STAMP_PRIORITY, 1 );
+		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'stamp_order_meta' ), self::STAMP_PRIORITY, 1 );
+
+		foreach ( array( 'new_order', 'cancelled_order', 'failed_order' ) as $email_id ) {
+			add_filter( 'woocommerce_email_recipient_' . $email_id, array( __CLASS__, 'filter_admin_email_recipient' ), 10, 2 );
+			add_filter( 'woocommerce_email_enabled_' . $email_id, array( __CLASS__, 'filter_admin_email_enabled' ), 10, 2 );
+		}
+
 		add_action( self::CRON_ROTATE_USER, array( __CLASS__, 'cron_rotate_password' ) );
+		add_action( self::CRON_CLEANUP_ORPHANS, array( __CLASS__, 'cron_cleanup_orphans' ) );
 	}
 
 	/**
@@ -61,6 +97,9 @@ class ShopMonitor_Woo {
 		if ( ! wp_next_scheduled( self::CRON_ROTATE_USER ) ) {
 			wp_schedule_event( time(), 'daily', self::CRON_ROTATE_USER );
 		}
+		if ( ! wp_next_scheduled( self::CRON_CLEANUP_ORPHANS ) ) {
+			wp_schedule_event( time(), 'hourly', self::CRON_CLEANUP_ORPHANS );
+		}
 	}
 
 	/**
@@ -73,6 +112,37 @@ class ShopMonitor_Woo {
 		if ( $ts ) {
 			wp_unschedule_event( $ts, self::CRON_ROTATE_USER );
 		}
+		$orphan_ts = wp_next_scheduled( self::CRON_CLEANUP_ORPHANS );
+		if ( $orphan_ts ) {
+			wp_unschedule_event( $orphan_ts, self::CRON_CLEANUP_ORPHANS );
+		}
+	}
+
+	/**
+	 * Delete tagged test orders older than the orphan age.
+	 *
+	 * @return void
+	 */
+	public static function cron_cleanup_orphans() {
+		self::cleanup_orders( null, false, null, self::ORPHAN_MIN_AGE_SECONDS );
+	}
+
+	/**
+	 * Whether the test payment gateway may be exposed for this request.
+	 *
+	 * REST JWT store routes stay open without a browser bot UUID.
+	 * Browser/checkout path requires bot context plus a valid UUID test id.
+	 *
+	 * @return bool
+	 */
+	public static function can_expose_test_gateway() {
+		if ( ShopMonitor_Test_Context::is_shopmonitor_plugin_rest_request() ) {
+			return true;
+		}
+		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
+			return false;
+		}
+		return '' !== ShopMonitor_Test_Context::get_test_id();
 	}
 
 	/**
@@ -80,7 +150,7 @@ class ShopMonitor_Woo {
 	 * @return string[]
 	 */
 	public static function add_payment_gateway( $methods ) {
-		if ( ! ShopMonitor_Test_Context::is_bot_request() && ! ShopMonitor_Test_Context::is_shopmonitor_plugin_rest_request() ) {
+		if ( ! self::can_expose_test_gateway() ) {
 			return $methods;
 		}
 		$methods[] = 'ShopMonitor_Payment_Gateway';
@@ -94,7 +164,11 @@ class ShopMonitor_Woo {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
+		// Blocks checkout is browser-only; require bot context + valid UUID test id.
 		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
+			return;
+		}
+		if ( '' === ShopMonitor_Test_Context::get_test_id() ) {
 			return;
 		}
 		require_once SHOPMONITOR_PLUGIN_DIR . 'includes/woocommerce/class-shopmonitor-blocks-payment-gateway.php';
@@ -141,6 +215,409 @@ class ShopMonitor_Woo {
 	public static function is_shopmonitor_order_id( $order_id ) {
 		$order = wc_get_order( (int) $order_id );
 		return $order ? self::is_shopmonitor_order( $order ) : false;
+	}
+
+	/**
+	 * Empty Woo admin-mail recipients for tagged test orders.
+	 *
+	 * @param string     $recipient Recipients.
+	 * @param object|null $order    Order.
+	 * @return string
+	 */
+	public static function filter_admin_email_recipient( $recipient, $order = null ) {
+		if ( $order && self::is_shopmonitor_order( $order ) ) {
+			return '';
+		}
+		return $recipient;
+	}
+
+	/**
+	 * Disable Woo admin mails for tagged test orders.
+	 *
+	 * @param bool        $enabled Whether the email is enabled.
+	 * @param object|null $order   Order.
+	 * @return bool
+	 */
+	public static function filter_admin_email_enabled( $enabled, $order = null ) {
+		if ( $order && self::is_shopmonitor_order( $order ) ) {
+			return false;
+		}
+		return (bool) $enabled;
+	}
+
+	/**
+	 * Whether a tagged order belongs in this cleanup pass.
+	 *
+	 * @param object      $order              Order-like object.
+	 * @param string      $test_id            Optional run UUID. Empty skips this filter.
+	 * @param int|null    $older_than_seconds Optional min age.
+	 * @param int|null    $now                Optional now timestamp.
+	 * @return bool
+	 */
+	public static function should_include_order_in_cleanup( $order, $test_id = '', $older_than_seconds = null, $now = null ) {
+		if ( ! self::is_shopmonitor_order( $order ) ) {
+			return false;
+		}
+		$test_id = is_string( $test_id ) ? trim( $test_id ) : '';
+		if ( '' !== $test_id ) {
+			$on_order = '';
+			if ( is_object( $order ) && method_exists( $order, 'get_meta' ) ) {
+				$on_order = (string) $order->get_meta( self::TEST_ID_META );
+			}
+			if ( $on_order !== $test_id ) {
+				return false;
+			}
+		}
+		if ( null !== $older_than_seconds && (int) $older_than_seconds > 0 ) {
+			$created = self::order_created_timestamp( $order );
+			$now_ts  = null !== $now ? (int) $now : time();
+			if ( $created <= 0 || ( $now_ts - $created ) < (int) $older_than_seconds ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @param object $order Order-like object.
+	 * @return int
+	 */
+	private static function order_created_timestamp( $order ) {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'get_date_created' ) ) {
+			return 0;
+		}
+		$created = $order->get_date_created();
+		if ( is_int( $created ) || is_float( $created ) ) {
+			return (int) $created;
+		}
+		if ( is_object( $created ) && method_exists( $created, 'getTimestamp' ) ) {
+			return (int) $created->getTimestamp();
+		}
+		return 0;
+	}
+
+	/**
+	 * Highest deleted id that can safely reuse AUTO_INCREMENT.
+	 *
+	 * @param int[] $deleted_ids      Deleted order IDs.
+	 * @param int   $max_remaining_id Current max remaining order id.
+	 * @return int Zero when reset is unsafe.
+	 */
+	public static function highest_resettable_order_id( array $deleted_ids, $max_remaining_id ) {
+		$max_deleted = 0;
+		foreach ( $deleted_ids as $id ) {
+			$id = (int) $id;
+			if ( $id > $max_deleted ) {
+				$max_deleted = $id;
+			}
+		}
+		$max_remaining_id = (int) $max_remaining_id;
+		if ( $max_deleted > 0 && $max_remaining_id < $max_deleted ) {
+			return $max_deleted;
+		}
+		return 0;
+	}
+
+	/**
+	 * Transient key for a deleted ShopMonitor test order.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return string
+	 */
+	public static function deleted_order_transient_key( $order_id ) {
+		return self::DELETED_ORDER_TRANSIENT_PREFIX . (int) $order_id;
+	}
+
+	/**
+	 * Mark an order ID as a ShopMonitor-driven deletion (for order.deleted webhooks).
+	 *
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public static function mark_deleted_test_order( $order_id ) {
+		$order_id = (int) $order_id;
+		if ( $order_id <= 0 || ! function_exists( 'set_transient' ) ) {
+			return;
+		}
+		$ttl = defined( 'DAY_IN_SECONDS' ) ? ( 3 * DAY_IN_SECONDS ) : ( 3 * 86400 );
+		set_transient( self::deleted_order_transient_key( $order_id ), 1, $ttl );
+	}
+
+	/**
+	 * Whether webhook delivery should be suppressed for a ShopMonitor test order.
+	 *
+	 * Pure helper: pass `$deleted_transient` explicitly in unit tests to avoid WP transient I/O.
+	 *
+	 * @param object|null $order             Order-like object, or null when already deleted.
+	 * @param string      $topic             Webhook topic (e.g. order.created, order.deleted).
+	 * @param int         $arg               Order/subscription ID from the webhook.
+	 * @param bool|null   $deleted_transient Optional override for deleted-order transient presence.
+	 * @return bool True when delivery must be blocked.
+	 */
+	public static function should_suppress_webhook_for_order( $order, $topic, $arg = 0, $deleted_transient = null ) {
+		$topic = (string) $topic;
+		if ( 0 !== strpos( $topic, 'order.' ) && 0 !== strpos( $topic, 'subscription.' ) ) {
+			return false;
+		}
+
+		if ( $order && self::is_shopmonitor_order( $order ) ) {
+			return true;
+		}
+
+		if ( ! $order && 'order.deleted' === $topic ) {
+			if ( null === $deleted_transient ) {
+				$deleted_transient = function_exists( 'get_transient' )
+					? (bool) get_transient( self::deleted_order_transient_key( (int) $arg ) )
+					: false;
+			}
+			return (bool) $deleted_transient;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Filter: woocommerce_webhook_should_deliver.
+	 *
+	 * @param bool   $should_deliver Whether to deliver.
+	 * @param object $webhook        WC_Webhook-like object.
+	 * @param mixed  $arg            Resource ID (order id for order.* topics).
+	 * @return bool
+	 */
+	public static function filter_webhook_should_deliver( $should_deliver, $webhook, $arg ) {
+		$topic = ( is_object( $webhook ) && method_exists( $webhook, 'get_topic' ) )
+			? (string) $webhook->get_topic()
+			: '';
+		$order = null;
+		if ( ! empty( $arg ) && function_exists( 'wc_get_order' ) ) {
+			$maybe = wc_get_order( $arg );
+			if ( $maybe ) {
+				$order = $maybe;
+			}
+		}
+		if ( self::should_suppress_webhook_for_order( $order, $topic, (int) $arg ) ) {
+			return false;
+		}
+		return $should_deliver;
+	}
+
+	/**
+	 * Filter: mailchimp_should_push_order — block Single_Order enqueue for test orders.
+	 *
+	 * @param mixed $order_id Order ID, or false if already blocked.
+	 * @return mixed
+	 */
+	public static function filter_mailchimp_should_push_order( $order_id ) {
+		if ( false === $order_id ) {
+			return $order_id;
+		}
+		if ( function_exists( 'wc_get_order' ) && self::is_shopmonitor_order_id( (int) $order_id ) ) {
+			return false;
+		}
+		return $order_id;
+	}
+
+	/**
+	 * Strip Mailchimp for WooCommerce push hooks during an active bot request.
+	 *
+	 * @return void
+	 */
+	public static function mailchimp_killswitch() {
+		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
+			return;
+		}
+
+		add_filter( 'mailchimp_allowed_to_use_cookie', '__return_false', PHP_INT_MAX );
+
+		$hooks = array(
+			'woocommerce_store_api_checkout_order_processed',
+			'woocommerce_store_api_checkout_update_order_from_request',
+			'woocommerce_checkout_order_processed',
+			'woocommerce_new_order',
+			'woocommerce_order_status_changed',
+		);
+		$static_callbacks = array(
+			array( 'Mailchimp_Woocommerce_Newsletter_Blocks_Integration', 'order_processed' ),
+			array( 'Mailchimp_Woocommerce_Sms_Blocks_Integration', 'order_processed' ),
+			array( 'MailChimp_WooCommerce_Single_Order', 'enqueue' ),
+		);
+
+		foreach ( $static_callbacks as $callback ) {
+			if ( ! class_exists( $callback[0] ) ) {
+				continue;
+			}
+			foreach ( $hooks as $hook ) {
+				if ( ! function_exists( 'has_action' ) || ! function_exists( 'remove_action' ) ) {
+					continue;
+				}
+				$priority = has_action( $hook, $callback );
+				if ( false !== $priority ) {
+					remove_action( $hook, $callback, (int) $priority );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Merge REST / WC_Order_Query args so ShopMonitor test orders are excluded.
+	 *
+	 * Adds a meta_query that drops payment_made_by=shopmonitor, and merges
+	 * `$exclude_ids` into both `post__not_in` (legacy) and `exclude` (HPOS).
+	 *
+	 * @param array<string,mixed> $args        Query args.
+	 * @param int[]               $exclude_ids Optional order IDs to exclude (gateway + meta).
+	 * @return array<string,mixed>
+	 */
+	public static function exclude_test_orders_from_rest_query( array $args, array $exclude_ids = array() ) {
+		$clause = array(
+			'relation' => 'OR',
+			array(
+				'key'     => 'payment_made_by',
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => 'payment_made_by',
+				'value'   => self::PAYMENT_META_VALUE,
+				'compare' => '!=',
+			),
+		);
+
+		$existing = ( isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) )
+			? $args['meta_query']
+			: array();
+
+		if ( empty( $existing ) ) {
+			$args['meta_query'] = array(
+				'relation' => 'AND',
+				$clause,
+			);
+		} else {
+			// Nest existing meta_query so its relation is preserved and our exclusion is ANDed.
+			$args['meta_query'] = array(
+				'relation' => 'AND',
+				$existing,
+				$clause,
+			);
+		}
+
+		$exclude_ids = array_values(
+			array_unique(
+				array_filter(
+					array_map( 'intval', $exclude_ids )
+				)
+			)
+		);
+		if ( ! empty( $exclude_ids ) ) {
+			foreach ( array( 'post__not_in', 'exclude' ) as $key ) {
+				$existing_ids = ( isset( $args[ $key ] ) && is_array( $args[ $key ] ) ) ? $args[ $key ] : array();
+				$args[ $key ] = array_values(
+					array_unique(
+						array_merge( array_map( 'intval', $existing_ids ), $exclude_ids )
+					)
+				);
+			}
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Filter: Woo REST order list queries (Shippo et al.).
+	 *
+	 * @param array<string,mixed> $args    Query args.
+	 * @param mixed               $request REST request (unused).
+	 * @return array<string,mixed>
+	 */
+	public static function filter_rest_orders_query( $args, $request = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
+		if ( ! is_array( $args ) ) {
+			$args = array();
+		}
+		$ids = function_exists( 'wc_get_orders' ) ? self::get_shopmonitor_order_ids() : array();
+		return self::exclude_test_orders_from_rest_query( $args, $ids );
+	}
+
+	/**
+	 * Hide the test product from block / Elementor product loops.
+	 *
+	 * @param array<string,mixed> $query_vars Query vars.
+	 * @param int|null            $product_id Optional explicit product ID (unit tests).
+	 * @return array<string,mixed>
+	 */
+	public static function exclude_test_product_from_query_vars( array $query_vars, $product_id = null ) {
+		if ( null === $product_id ) {
+			$product_id = (int) get_option( self::OPTION_TEST_PRODUCT, 0 );
+		}
+		$product_id = (int) $product_id;
+		if ( $product_id <= 0 ) {
+			return $query_vars;
+		}
+
+		$existing = isset( $query_vars['post__not_in'] ) ? $query_vars['post__not_in'] : array();
+		if ( function_exists( 'wp_parse_id_list' ) ) {
+			$existing = wp_parse_id_list( $existing );
+		} else {
+			$existing = array_map( 'intval', (array) $existing );
+		}
+		$existing[]                     = $product_id;
+		$query_vars['post__not_in']     = array_values( array_unique( $existing ) );
+		return $query_vars;
+	}
+
+	/**
+	 * Filter wrapper for query_loop_block_query_vars / qi_addons query params.
+	 *
+	 * @param array<string,mixed> $query_vars Query vars.
+	 * @return array<string,mixed>
+	 */
+	public static function filter_exclude_test_product_query( $query_vars ) {
+		if ( ! is_array( $query_vars ) ) {
+			return $query_vars;
+		}
+		$product_id = self::get_test_product_id();
+		if ( $product_id <= 0 ) {
+			return $query_vars;
+		}
+		return self::exclude_test_product_from_query_vars( $query_vars, $product_id );
+	}
+
+	/**
+	 * Stamp payment_made_by on bot-created orders when the gateway did not.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public static function stamp_order_meta( $order_id ) {
+		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
+			return;
+		}
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return;
+		}
+		$order = wc_get_order( (int) $order_id );
+		if ( ! $order ) {
+			return;
+		}
+		self::apply_test_order_markers( $order );
+		$order->save();
+	}
+
+	/**
+	 * Tag an order as a ShopMonitor test order and attach the run UUID when present.
+	 *
+	 * @param object $order WC_Order-like object.
+	 * @return void
+	 */
+	public static function apply_test_order_markers( $order ) {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) ) {
+			return;
+		}
+		$order->update_meta_data( 'payment_made_by', self::PAYMENT_META_VALUE );
+		if ( class_exists( 'ShopMonitor_Test_Context' ) ) {
+			$test_id = ShopMonitor_Test_Context::get_test_id();
+			if ( '' !== $test_id ) {
+				$order->update_meta_data( self::TEST_ID_META, $test_id );
+			}
+		}
 	}
 
 	/**
@@ -226,6 +703,102 @@ class ShopMonitor_Woo {
 				array_merge( $by_meta, $by_gateway )
 			)
 		);
+	}
+
+	/**
+	 * IDs of ShopMonitor orders stamped with a run UUID.
+	 *
+	 * @param string $test_id Run UUID.
+	 * @return int[]
+	 */
+	public static function get_shopmonitor_order_ids_by_test_id( $test_id ) {
+		$test_id = is_string( $test_id ) ? trim( $test_id ) : '';
+		if ( '' === $test_id ) {
+			return array();
+		}
+		return self::collect_order_ids(
+			array(
+				'type'       => 'shop_order',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Passed to wc_get_orders() (Woo CRUD API), bounded/paged in collect_order_ids().
+				'meta_key'   => self::TEST_ID_META,
+				'meta_value' => $test_id,
+			)
+		);
+	}
+
+	/**
+	 * Reset AUTO_INCREMENT when a deleted test order was still the latest id.
+	 *
+	 * @param int[] $deleted_ids Deleted order IDs.
+	 * @return void
+	 */
+	public static function maybe_reset_order_id_sequence( array $deleted_ids ) {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return;
+		}
+		$max_remaining = self::get_max_order_id();
+		$reset_to      = self::highest_resettable_order_id( $deleted_ids, $max_remaining );
+		if ( $reset_to <= 0 ) {
+			return;
+		}
+		$table = self::order_id_table_name();
+		if ( '' === $table ) {
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from prefix/HPOS; id is intval.
+		$wpdb->query( 'ALTER TABLE `' . str_replace( '`', '', $table ) . '` AUTO_INCREMENT = ' . (int) $reset_to );
+	}
+
+	/**
+	 * @return int
+	 */
+	public static function get_max_order_id() {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return 0;
+		}
+		if ( self::uses_hpos_orders() ) {
+			$table = $wpdb->prefix . 'wc_orders';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from prefix.
+			$max = $wpdb->get_var( 'SELECT MAX(id) FROM `' . str_replace( '`', '', $table ) . '`' );
+			return (int) $max;
+		}
+		if ( empty( $wpdb->posts ) ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Order id sequence; no user input.
+		$max = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_type IN (%s, %s)",
+				'shop_order',
+				'shop_order_refund'
+			)
+		);
+		return (int) $max;
+	}
+
+	/**
+	 * @return string
+	 */
+	private static function order_id_table_name() {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return '';
+		}
+		if ( self::uses_hpos_orders() ) {
+			return $wpdb->prefix . 'wc_orders';
+		}
+		return isset( $wpdb->posts ) ? (string) $wpdb->posts : '';
+	}
+
+	/**
+	 * @return bool
+	 */
+	private static function uses_hpos_orders() {
+		return class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& method_exists( '\Automattic\WooCommerce\Utilities\OrderUtil', 'custom_orders_table_usage_is_enabled' )
+			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
 	}
 
 	/**
@@ -505,20 +1078,28 @@ class ShopMonitor_Woo {
 	}
 
 	/**
-	 * @param int|null    $single_order_id Optional single order.
-	 * @param bool        $delete_customer Delete managed test customer if no orders left.
+	 * @param int|null    $single_order_id     Optional single order.
+	 * @param bool        $delete_customer     Delete managed test customer if no orders left.
+	 * @param string|null $test_id             Optional run UUID.
+	 * @param int|null    $older_than_seconds  Optional min age for orphan cleanup.
 	 * @return array{deletedOrderIds:int[],skippedOrderIds:int[],deletedCustomerIds:int[],errors:string[]}
 	 */
-	public static function cleanup_orders( $single_order_id = null, $delete_customer = false ) {
+	public static function cleanup_orders( $single_order_id = null, $delete_customer = false, $test_id = null, $older_than_seconds = null ) {
 		$deleted_order_ids = array();
 		$skipped_order_ids = array();
 		$deleted_customer_ids = array();
 		$errors = array();
 
+		$test_id = is_string( $test_id ) ? trim( $test_id ) : '';
+
 		if ( null !== $single_order_id && (int) $single_order_id > 0 ) {
 			$ids = array( (int) $single_order_id );
 		} elseif ( function_exists( 'wc_get_orders' ) ) {
-			$ids = self::get_shopmonitor_order_ids();
+			if ( '' !== $test_id ) {
+				$ids = self::get_shopmonitor_order_ids_by_test_id( $test_id );
+			} else {
+				$ids = self::get_shopmonitor_order_ids();
+			}
 		} else {
 			$ids = array();
 		}
@@ -529,16 +1110,19 @@ class ShopMonitor_Woo {
 				$skipped_order_ids[] = (int) $oid;
 				continue;
 			}
-			if ( ! self::is_shopmonitor_order( $order ) ) {
+			if ( ! self::should_include_order_in_cleanup( $order, $test_id, $older_than_seconds ) ) {
 				$skipped_order_ids[] = (int) $oid;
 				continue;
 			}
+			self::mark_deleted_test_order( (int) $oid );
 			if ( $order->delete( true ) ) {
 				$deleted_order_ids[] = (int) $oid;
 			} else {
 				$errors[] = sprintf( 'Order %d could not be deleted.', (int) $oid );
 			}
 		}
+
+		self::maybe_reset_order_id_sequence( $deleted_order_ids );
 
 		$opt_for_cust = self::get_test_user_option();
 		$cust_email   = ( is_array( $opt_for_cust ) && isset( $opt_for_cust['email'] ) ) ? (string) $opt_for_cust['email'] : '';

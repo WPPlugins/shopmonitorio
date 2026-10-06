@@ -487,8 +487,12 @@ class ShopMonitor_Store_Rest {
 		}
 		$order_id = isset( $body['orderId'] ) ? (int) $body['orderId'] : null;
 		$delete_customer = ! empty( $body['deleteCustomer'] );
+		$test_id = isset( $body['testId'] ) ? sanitize_text_field( (string) $body['testId'] ) : '';
+		if ( '' !== $test_id && ! ShopMonitor_JWT::is_valid_uuid( $test_id ) ) {
+			return new \WP_Error( 'shopmonitor_bad_request', __( 'testId must be a UUID.', 'shopmonitorio' ), array( 'status' => 400 ) );
+		}
 
-		$out = ShopMonitor_Woo::cleanup_orders( $order_id ? $order_id : null, $delete_customer );
+		$out = ShopMonitor_Woo::cleanup_orders( $order_id ? $order_id : null, $delete_customer, '' !== $test_id ? $test_id : null );
 		return new \WP_REST_Response( array( 'data' => $out ), 200 );
 	}
 

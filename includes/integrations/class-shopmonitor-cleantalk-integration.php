@@ -20,11 +20,30 @@ class ShopMonitor_CleanTalk_Integration {
 	 * @return void
 	 */
 	public static function init() {
-		if ( ! ShopMonitor_Test_Context::integration_enabled( 'cleantalk' ) ) {
+		if ( ! ShopMonitor_Test_Context::integration_enabled( 'cleantalk' )
+			&& ! ShopMonitor_Test_Context::integration_enabled( 'gravityforms' ) ) {
 			return;
 		}
-		add_filter( 'apbct_skip_spam_check', array( __CLASS__, 'maybe_skip_spam_check' ), 10, 2 );
-		add_action( 'shutdown', array( __CLASS__, 'maybe_remote_allow_ip' ), 0 );
+		add_action( 'init', array( __CLASS__, 'maybe_set_executed_sentinel' ), 1 );
+		if ( ShopMonitor_Test_Context::integration_enabled( 'cleantalk' ) ) {
+			add_filter( 'apbct_skip_spam_check', array( __CLASS__, 'maybe_skip_spam_check' ), 10, 2 );
+			add_action( 'shutdown', array( __CLASS__, 'maybe_remote_allow_ip' ), 0 );
+		}
+	}
+
+	/**
+	 * Set CleanTalk's internal skip sentinel early on bot requests.
+	 *
+	 * CleanTalk's GF integration deletes leads inline when spam; the sentinel
+	 * makes apbct_form__gravityForms__isSkippedRequest() return true.
+	 *
+	 * @return void
+	 */
+	public static function maybe_set_executed_sentinel() {
+		if ( ShopMonitor_Test_Context::should_bypass_module( 'cleantalk' )
+			|| ShopMonitor_Test_Context::should_bypass_module( 'gravityforms' ) ) {
+			$GLOBALS['cleantalk_executed'] = true;
+		}
 	}
 
 	/**

@@ -26,7 +26,7 @@ class ShopMonitor_Rest {
 	 */
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
-		add_filter( 'rest_authentication_errors', array( __CLASS__, 'bypass_wp_rest_auth_for_namespace' ), 999, 1 );
+		add_filter( 'rest_authentication_errors', array( __CLASS__, 'bypass_wp_rest_auth_for_namespace' ), PHP_INT_MAX, 1 );
 		add_filter( 'rest_post_dispatch', array( __CLASS__, 'rest_add_csp_and_cache_headers' ), 10, 3 );
 		ShopMonitor_Nonce::register_cron();
 	}
@@ -67,37 +67,47 @@ class ShopMonitor_Rest {
 	}
 
 	/**
-	 * Whether the request targets ShopMonitor REST routes (pretty or plain permalinks).
+	 * Whether a dispatched REST route belongs to the ShopMonitor namespace.
+	 *
+	 * Matches WordPress dispatch: leading slash required, case-insensitive prefix,
+	 * non-strings rejected. Do not read REQUEST_URI here.
+	 *
+	 * @since 1.2.1
+	 * @param mixed $route Route as WordPress would dispatch it.
+	 * @return bool
+	 */
+	public static function is_shopmonitor_route( $route ) {
+		if ( ! is_string( $route ) || '' === $route ) {
+			return false;
+		}
+
+		return 0 === stripos( $route, '/shopmonitor/' );
+	}
+
+	/**
+	 * Whether the current request is a ShopMonitor REST request.
+	 *
+	 * Uses `$GLOBALS['wp']->query_vars['rest_route']` only — the value
+	 * `rest_api_loaded()` hands to `WP_REST_Server::serve_request()`.
 	 *
 	 * @return bool
 	 */
 	public static function is_shopmonitor_rest_request() {
-		$rest_route = '';
-
-		if ( isset( $_SERVER['REQUEST_URI'] ) ) {
-			$uri = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) );
-			if ( preg_match( '#/wp-json/(shopmonitor/.*)#', $uri, $matches ) ) {
-				$rest_route = $matches[1];
-			}
+		$route = '';
+		if ( isset( $GLOBALS['wp'] ) && is_object( $GLOBALS['wp'] ) && isset( $GLOBALS['wp']->query_vars['rest_route'] ) ) {
+			$route = $GLOBALS['wp']->query_vars['rest_route'];
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only REST route detection; routing only, no state change.
-		if ( '' === $rest_route && isset( $_GET['rest_route'] ) ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only REST route detection.
-			$route = sanitize_text_field( wp_unslash( $_GET['rest_route'] ) );
-			$route = ltrim( (string) $route, '/' );
-			if ( strpos( $route, 'shopmonitor/' ) === 0 ) {
-				$rest_route = $route;
-			}
-		}
-
-		return '' !== $rest_route;
+		return self::is_shopmonitor_route( $route );
 	}
 
 	/**
-	 * Allow unauthenticated WordPress user for our routes; JWT is checked in permission_callback.
+	 * Allow JWT permission_callback on ShopMonitor routes when WordPress has no user.
 	 *
-	 * @param mixed $result Previous error or null.
+	 * Clears a WP_Error only for logged-out ShopMonitor requests. Leaves true/null
+	 * unchanged. Never discards an error while a user is signed in.
+	 *
+	 * @param mixed $result Previous error, true, or null.
 	 * @return mixed
 	 */
 	public static function bypass_wp_rest_auth_for_namespace( $result ) {
@@ -122,6 +132,14 @@ class ShopMonitor_Rest {
 		}
 
 		nocache_headers();
+
+		if ( ! is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		if ( is_user_logged_in() ) {
+			return $result;
+		}
 
 		return null;
 	}
