@@ -1,11 +1,11 @@
 <?php
 /**
- * Plugin Name:       ShopMonitor.io – Automated Checkout & Form Monitoring
+ * Plugin Name:       ShopMonitor.io - Automated Checkout & Form Monitoring
  * Plugin URI:        https://www.shopmonitor.io
  * Description:       Shows your ShopMonitor test status in the WordPress dashboard with links to the web app.
- * Version:           1.2.2
+ * Version:           1.3.0
  * Requires at least: 6.0
- * Requires PHP:      7.4
+ * Requires PHP:      8.0
  * Author:            ShopMonitor.io
  * Author URI:        https://www.winning-solutions.de
  * License:           GPL-2.0-or-later
@@ -20,15 +20,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SHOPMONITOR_VERSION', '1.2.2' );
+define( 'SHOPMONITOR_VERSION', '1.3.0' );
 define( 'SHOPMONITOR_PLUGIN_FILE', __FILE__ );
 define( 'SHOPMONITOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHOPMONITOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
 /**
  * Local dev default API URL when neither a constant nor getenv is set.
- * – PHP on host (localhost in siteurl): 127.0.0.1:3011
- * – WordPress in Docker: host.docker.internal:3011 (API via pnpm on host)
+ * - PHP on host (localhost in siteurl): 127.0.0.1:3011
+ * - WordPress in Docker: host.docker.internal:3011 (API via pnpm on host)
  *
  * @return string Empty string when no local default applies (production fallback).
  */
@@ -127,6 +127,7 @@ require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-api.php';
 require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-jwt.php';
 require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-nonce.php';
 require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-form-submission.php';
+require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-shop-email.php';
 require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-ip-whitelist.php';
 require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-debug.php';
 require_once SHOPMONITOR_PLUGIN_DIR . 'includes/class-shopmonitor-test-context.php';
@@ -151,6 +152,7 @@ add_action(
 	static function () {
 		ShopMonitor_Installer::maybe_upgrade();
 		ShopMonitor_Form_Submission::init();
+		ShopMonitor_Shop_Email::init();
 		ShopMonitor_Email_Interceptor::init();
 		ShopMonitor_Rest::init();
 	},

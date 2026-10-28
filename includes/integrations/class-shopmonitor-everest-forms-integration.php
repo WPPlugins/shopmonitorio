@@ -2,7 +2,7 @@
 /**
  * Everest Forms: captcha/spam bypass for ShopMonitor test runs.
  *
- * Does not delete Everest Forms entries — only records via
+ * Does not delete Everest Forms entries - only records via
  * ShopMonitor_Form_Submission::record_if_bot_request().
  *
  * @package ShopMonitor

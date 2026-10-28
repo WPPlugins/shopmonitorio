@@ -84,9 +84,11 @@ class ShopMonitor_JWT {
 	 * The claims are verified but NOT consumed from the nonce table.
 	 *
 	 * Returns an associative array with verified claims on success:
-	 *   - emailRouting  (string)  'block' | 'reroute' | 'default'
-	 *   - emailTarget   (string)  sanitized email (meaningful only for 'reroute')
-	 *   - testId        (string)  UUID v4 identifying the run
+	 *   - emailRouting   (string)  'block' | 'reroute' | 'default' (legacy; reroute behaves as default)
+	 *   - emailTarget    (string)  legacy reroute target (ignored)
+	 *   - testId         (string)  UUID v4 identifying the run
+	 *   - emailCheck     (bool)    observe shop mails for this run
+	 *   - emailBlocking  (bool)    withhold non-owner shop mails for this run
 	 *
 	 * Returns WP_Error or false on any validation failure. Callers MUST treat all
 	 * non-array returns as "no interception permitted".
@@ -164,19 +166,58 @@ class ShopMonitor_JWT {
 			? sanitize_email( trim( $jwt['emailTarget'] ) )
 			: '';
 
-		if ( 'reroute' === $email_routing && ! is_email( $email_target ) ) {
-			return false;
+		if ( 'reroute' === $email_routing ) {
+			$email_routing = 'default';
 		}
 
 		$test_id = isset( $jwt['testId'] ) && is_string( $jwt['testId'] )
 			? sanitize_text_field( trim( $jwt['testId'] ) )
 			: '';
 
+		$email_check    = self::jwt_bool_claim( $jwt, 'emailCheck' );
+		$email_blocking = self::jwt_bool_claim( $jwt, 'emailBlocking' );
+
+		if ( 'block' === $email_routing ) {
+			$email_blocking = true;
+			$email_check    = false;
+		}
+
+		if ( $email_blocking && $email_check ) {
+			$email_check = false;
+		}
+
 		return array(
-			'emailRouting' => $email_routing,
-			'emailTarget'  => $email_target,
-			'testId'       => $test_id,
+			'emailRouting'  => $email_routing,
+			'emailTarget'   => $email_target,
+			'testId'        => $test_id,
+			'emailCheck'    => $email_check,
+			'emailBlocking' => $email_blocking,
 		);
+	}
+
+	/**
+	 * Parse a boolean JWT claim (true/false, 1/0, "true"/"false").
+	 *
+	 * @param array<string,mixed> $jwt   Decoded payload.
+	 * @param string              $key   Claim name.
+	 * @return bool
+	 */
+	private static function jwt_bool_claim( array $jwt, $key ) {
+		if ( ! array_key_exists( $key, $jwt ) ) {
+			return false;
+		}
+		$value = $jwt[ $key ];
+		if ( is_bool( $value ) ) {
+			return $value;
+		}
+		if ( is_int( $value ) || is_float( $value ) ) {
+			return (int) $value === 1;
+		}
+		if ( is_string( $value ) ) {
+			$norm = strtolower( trim( $value ) );
+			return in_array( $norm, array( '1', 'true', 'yes', 'on' ), true );
+		}
+		return false;
 	}
 
 	/**

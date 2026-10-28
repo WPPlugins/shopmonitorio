@@ -50,9 +50,16 @@ class ShopMonitor_Test_Context {
 	);
 
 	/**
+	 * Per-request cache for {@see self::has_valid_run_token()}.
+	 *
+	 * @var array{key:string,valid:bool}|null
+	 */
+	private static $run_token_decision = null;
+
+	/**
 	 * Whether any bypass logic is allowed (master switch).
 	 *
-	 * Defaults to false since 1.2.0 — bypass logic only activates when
+	 * Defaults to false since 1.2.0 - bypass logic only activates when
 	 * a valid signed token is present (or an opt-in filter is set).
 	 * Pre-1.2.0 sites that relied on the default-true behaviour can
 	 * re-enable via: add_filter( 'shopmonitor_test_context_enabled', '__return_true' );
@@ -167,6 +174,45 @@ class ShopMonitor_Test_Context {
 	 */
 	public static function is_worker_ip() {
 		return '' !== ShopMonitor_IP_Whitelist::get_visitor_ip_if_worker();
+	}
+
+	/**
+	 * Whether this request carries a verified run token for the current test id.
+	 *
+	 * True only when `X-ShopMonitor-Auth` validates and its `testId` claim equals
+	 * the test id on this request. Does not consult the master switch or worker IP.
+	 * An empty auth header returns false without a signature check.
+	 *
+	 * @return bool
+	 */
+	public static function has_valid_run_token() {
+		if ( ! isset( $_SERVER[ self::HEADER_AUTH ] ) ) {
+			return false;
+		}
+		$raw = sanitize_text_field( wp_unslash( $_SERVER[ self::HEADER_AUTH ] ) );
+		if ( '' === trim( $raw ) ) {
+			return false;
+		}
+
+		$test_id = self::get_test_id();
+		$key     = hash( 'sha256', $raw . '|' . $test_id );
+		if ( is_array( self::$run_token_decision ) && self::$run_token_decision['key'] === $key ) {
+			return (bool) self::$run_token_decision['valid'];
+		}
+
+		$claims = self::get_email_control_claims();
+		$valid  = is_array( $claims )
+			&& isset( $claims['testId'] )
+			&& is_string( $claims['testId'] )
+			&& '' !== $claims['testId']
+			&& $claims['testId'] === $test_id;
+
+		self::$run_token_decision = array(
+			'key'   => $key,
+			'valid' => $valid,
+		);
+
+		return $valid;
 	}
 
 	/**
@@ -315,11 +361,12 @@ class ShopMonitor_Test_Context {
 	}
 
 	/**
-	 * Whether this HTTP request targets the ShopMonitor REST API (JWT store routes need the test gateway).
+	 * Whether this HTTP request is a dispatched ShopMonitor REST route.
 	 *
-	 * Browser checkout uses {@see self::is_bot_request()} only; SaaS calls `/wp-json/shopmonitor/v1/...`
-	 * with a one-time JWT and are not “bot” requests, but must still see `shopmonitor_test` in
-	 * `GET …/store/active-gateways` after permission passes.
+	 * Uses the route WordPress actually serves, not a substring of REQUEST_URI.
+	 * Browser checkout uses {@see self::is_bot_request()} only. SaaS calls
+	 * `/shopmonitor/v1/...` with a one-time JWT and must still see `shopmonitor_test`
+	 * in `GET …/store/active-gateways` after permission passes.
 	 *
 	 * @return bool
 	 */
@@ -327,8 +374,10 @@ class ShopMonitor_Test_Context {
 		if ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST ) {
 			return false;
 		}
-		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		return strpos( $uri, '/wp-json/shopmonitor/v1/' ) !== false;
+		if ( ! class_exists( 'ShopMonitor_Rest', false ) ) {
+			return false;
+		}
+		return ShopMonitor_Rest::is_shopmonitor_rest_request();
 	}
 
 	/**
@@ -346,7 +395,7 @@ class ShopMonitor_Test_Context {
 	 *
 	 * Returns an array with keys 'emailRouting', 'emailTarget', 'testId' on success,
 	 * or null when the header is absent or the token fails validation. All routing/
-	 * target information MUST be sourced from this method — never from raw headers.
+	 * target information MUST be sourced from this method - never from raw headers.
 	 *
 	 * @since 1.2.0
 	 *

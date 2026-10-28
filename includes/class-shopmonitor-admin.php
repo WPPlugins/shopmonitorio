@@ -175,7 +175,7 @@ class ShopMonitor_Admin {
 								<dd>
 									<?php
 									if ( $woo_active ) {
-										esc_html_e( 'Active — store test helpers available', 'shopmonitorio' );
+										esc_html_e( 'Active - store test helpers available', 'shopmonitorio' );
 									} else {
 										esc_html_e( 'Not detected', 'shopmonitorio' );
 									}
@@ -214,7 +214,7 @@ class ShopMonitor_Admin {
 					<div class="notice notice-warning inline" style="margin:0 0 12px;">
 						<p style="margin:0;">
 							<strong><?php esc_html_e( 'Development debug (local/staging only)', 'shopmonitorio' ); ?></strong>
-							— <?php esc_html_e( 'Recent ShopMonitor test-context decisions. No secret values are stored.', 'shopmonitorio' ); ?>
+							- <?php esc_html_e( 'Recent ShopMonitor test-context decisions. No secret values are stored.', 'shopmonitorio' ); ?>
 						</p>
 					</div>
 					<h2 class="shopmonitor-panel__title"><?php esc_html_e( 'Test-context debug log', 'shopmonitorio' ); ?></h2>
@@ -258,7 +258,7 @@ class ShopMonitor_Admin {
 									}
 									?>
 									<tr>
-										<td><code><?php echo esc_html( $ts ? gmdate( 'Y-m-d H:i:s', $ts ) . ' UTC' : '—' ); ?></code></td>
+										<td><code><?php echo esc_html( $ts ? gmdate( 'Y-m-d H:i:s', $ts ) . ' UTC' : '-' ); ?></code></td>
 										<td><code><?php echo esc_html( $dec ); ?></code></td>
 										<td><code><?php echo esc_html( $path ); ?></code></td>
 										<td><pre style="white-space:pre-wrap;max-height:200px;overflow:auto;margin:0;font-size:12px;"><?php echo esc_html( $json ); ?></pre></td>

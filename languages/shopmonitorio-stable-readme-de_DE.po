@@ -1,0 +1,209 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: ShopMonitor.io 1.1.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/shopmonitorio\n"
+"Last-Translator: Winning Solutions <nnagel@winning-solutions.de>\n"
+"Language-Team: German\n"
+"Language: de_DE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Generator: manual\n"
+
+msgid "Connect your WordPress site to ShopMonitor.io - automated monitoring for WooCommerce checkouts, contact forms, and login flows."
+msgstr "Verbinde deine WordPress-Website mit ShopMonitor.io - automatische Überwachung für WooCommerce-Checkouts, Kontaktformulare und Login-Abläufe."
+
+msgid "ShopMonitor.io - Automated Checkout & Form Monitoring"
+msgstr "ShopMonitor.io - Automatisierte Checkout- und Formular-Überwachung"
+
+msgid "You will be alerted via the ShopMonitor.io web app. You can configure notification preferences (email, etc.) in your ShopMonitor.io account settings."
+msgstr "Du wirst über die ShopMonitor.io-Weboberfläche benachrichtigt. Benachrichtigungseinstellungen (E-Mail usw.) kannst du in deinem ShopMonitor.io-Konto konfigurieren."
+
+msgid "No. The plugin does not transmit your WooCommerce orders, customer records, cart contents, or product catalog to ShopMonitor.io. The admin screens read integration information locally within WordPress."
+msgstr "Nein. Das Plugin überträgt keine WooCommerce-Bestellungen, Kundendaten, Warenkorbinhalte oder Produktkataloge an ShopMonitor.io. Die Admin-Oberflächen lesen Integrationsinformationen lokal in WordPress."
+
+msgid "No. ShopMonitor test runs are clearly tagged internally and are automatically cleaned up after each test. Test orders created during monitoring are removed and never appear in your real order history."
+msgstr "Nein. ShopMonitor-Testläufe sind intern eindeutig gekennzeichnet und werden nach jedem Test automatisch bereinigt. Während der Überwachung erstellte Testbestellungen werden entfernt und erscheinen nie in deiner echten Bestellhistorie."
+
+msgid "Yes. The connection status display, dashboard widget, and form testing features work without WooCommerce. WooCommerce-specific checkout monitoring requires WooCommerce to be active."
+msgstr "Ja. Anzeige des Verbindungsstatus, Dashboard-Widget und Formular-Tests funktionieren ohne WooCommerce. WooCommerce-spezifische Checkout-Überwachung setzt ein aktives WooCommerce voraus."
+
+msgid "ShopMonitor.io simulates real customer behaviour on your site - it can test your WooCommerce add-to-cart and checkout flow, contact form submissions and your WordPress login area. All tests run from outside your server, just like a real visitor."
+msgstr "ShopMonitor.io simuliert echtes Kundenverhalten auf deiner Website - es kann deinen WooCommerce-Warenkorb- und Checkout-Ablauf, Kontaktformular-Absendungen und deinen WordPress-Login-Bereich testen. Alle Tests laufen von außerhalb deines Servers, wie ein echter Besucher."
+
+msgid "No. You manage everything through your normal ShopMonitor.io account login. The plugin shows local connection and integration information only - no API key is required in WordPress itself."
+msgstr "Nein. Du verwaltest alles über deinen normalen ShopMonitor.io-Kontologin. Das Plugin zeigt nur lokale Verbindungs- und Integrationsinformationen - in WordPress selbst ist kein API-Key erforderlich."
+
+msgid "What happens if a test detects a problem?"
+msgstr "Was passiert, wenn ein Test ein Problem erkennt?"
+
+msgid "Does the plugin send any of my shop or customer data to ShopMonitor.io?"
+msgstr "Sendet das Plugin Shop- oder Kundendaten an ShopMonitor.io?"
+
+msgid "Will automated test runs interfere with my real orders or form submissions?"
+msgstr "Beeinträchtigen automatisierte Testläufe meine echten Bestellungen oder Formular-Absendungen?"
+
+msgid "Does the plugin work without WooCommerce?"
+msgstr "Funktioniert das Plugin ohne WooCommerce?"
+
+msgid "What does ShopMonitor.io actually test?"
+msgstr "Was testet ShopMonitor.io konkret?"
+
+msgid "Do I need an API key in WordPress?"
+msgstr "Brauche ich einen API-Key in WordPress?"
+
+msgid "Log in to ShopMonitor.io and add your website to start monitoring."
+msgstr "Melde dich bei ShopMonitor.io an und füge deine Website hinzu, um die Überwachung zu starten."
+
+msgid "Activate the plugin."
+msgstr "Aktiviere das Plugin."
+
+msgid "Upload the plugin folder to wp-content/plugins/shopmonitorio or install the ZIP file in the WordPress Plugins screen."
+msgstr "Lade den Plugin-Ordner nach wp-content/plugins/shopmonitorio hoch oder installiere die ZIP-Datei im WordPress-Plugin-Bereich."
+
+msgid ""
+"Service provider information:\n"
+" * Service: ShopMonitor.io\n"
+" * Website: https://www.shopmonitor.io \n"
+" * Default API domain: https://api.shopmonitor.io \n"
+" * Web app: https://app.shopmonitor.io \n"
+" * Purpose: Automated outside-in monitoring of WooCommerce checkout flows, contact forms, and login areas\n"
+" * Privacy Policy: https://www.winning-solutions.de/datenschutzerklaerung"
+msgstr ""
+"Informationen zum Dienstanbieter:\n"
+" * Dienst: ShopMonitor.io\n"
+" * Website: https://www.shopmonitor.io \n"
+" * Standard-API-Domain: https://api.shopmonitor.io \n"
+" * Web-App: https://app.shopmonitor.io \n"
+" * Zweck: Automatisierte Outside-in-Überwachung von WooCommerce-Checkout-Abläufen, Kontaktformularen und Login-Bereichen\n"
+" * Datenschutzerklärung: https://www.winning-solutions.de/datenschutzerklaerung"
+
+msgid ""
+"What data is sent and when:\n"
+" * The plugin may request the ShopMonitor.io public key from the configured API URL to verify inbound requests from the monitoring service\n"
+" * During automated test runs initiated by ShopMonitor.io, the service connects to your site and interacts with your store or forms as a real visitor would - no customer data from your store is sent outbound"
+msgstr ""
+"Welche Daten wann gesendet werden:\n"
+" * Das Plugin kann den öffentlichen ShopMonitor.io-Schlüssel von der konfigurierten API-URL abrufen, um eingehende Anfragen des Überwachungsdienstes zu verifizieren\n"
+" * Während automatisierter Testläufe, die von ShopMonitor.io ausgelöst werden, verbindet sich der Dienst mit deiner Website und interagiert mit deinem Shop oder deinen Formularen wie ein echter Besucher - es werden keine Kundendaten aus deinem Shop nach außen gesendet"
+
+msgid "This plugin connects to the ShopMonitor.io service to display connection status and to enable automated monitoring of your website."
+msgstr "Dieses Plugin verbindet sich mit dem ShopMonitor.io-Dienst, um den Verbindungsstatus anzuzeigen und automatisierte Überwachung deiner Website zu ermöglichen."
+
+msgid "During automated monitoring runs, ShopMonitor.io connects to your site from the outside and simulates customer actions (e.g. adding a product to cart or submitting a form). No personal customer data is collected or stored by the plugin as part of this process."
+msgstr "Während automatisierter Überwachungsläufe verbindet sich ShopMonitor.io von außen mit deiner Website und simuliert Kundenaktionen (z. B. Produkt in den Warenkorb legen oder Formular absenden). Im Rahmen dieses Prozesses werden keine personenbezogenen Kundendaten vom Plugin erfasst oder gespeichert."
+
+msgid "This plugin displays connection and integration information in wp-admin. It does not transmit your WooCommerce catalog or customer data to ShopMonitor.io."
+msgstr "Dieses Plugin zeigt Verbindungs- und Integrationsinformationen in wp-admin an. Es überträgt weder deinen WooCommerce-Katalog noch Kundendaten an ShopMonitor.io."
+
+msgid "WooCommerce Captcha Plugins: Enhanced Turnstile for WooCommerce, Koala reCAPTCHA for WooCommerce, reCAPTCHA for WooCommerce by i13"
+msgstr "WooCommerce-Captcha-Plugins: Enhanced Turnstile for WooCommerce, Koala reCAPTCHA for WooCommerce, reCAPTCHA for WooCommerce by i13"
+
+msgid "Spam & Security Plugins: CleanTalk, Solid Security, All-In-One WP Security, Wordfence, Defender Pro, Simple Cloudflare Turnstile, hCaptcha"
+msgstr "Spam- und Sicherheits-Plugins: CleanTalk, Solid Security, All-In-One WP Security, Wordfence, Defender Pro, Simple Cloudflare Turnstile, hCaptcha"
+
+msgid "Form Plugins: Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Ninja Forms, Formidable Forms, Forminator, WS Form"
+msgstr "Formular-Plugins: Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Ninja Forms, Formidable Forms, Forminator, WS Form"
+
+msgid "ShopMonitor.io monitors your websites from the outside - simulating real customer behaviour to catch issues before your customers do. This plugin connects your WordPress site to the ShopMonitor.io service and shows the connection status, detected integrations, and monitoring links directly in your WordPress admin."
+msgstr "ShopMonitor.io überwacht deine Websites von außen - simuliert echtes Kundenverhalten, um Probleme zu erkennen, bevor es deine Kunden tun. Dieses Plugin verbindet deine WordPress-Website mit dem ShopMonitor.io-Dienst und zeigt Verbindungsstatus, erkannte Integrationen und Überwachungslinks direkt in deinem WordPress-Admin."
+
+msgid "View all monitoring runs, results, and alerts in the ShopMonitor.io web app"
+msgstr "Sieh dir alle Überwachungsläufe, Ergebnisse und Warnungen in der ShopMonitor.io-Weboberfläche an"
+
+msgid "ShopMonitor.io runs automated test flows at your configured intervals"
+msgstr "ShopMonitor.io führt automatisierte Testabläufe in deinen konfigurierten Intervallen aus"
+
+msgid "The plugin shows Connected status in your WordPress admin once the connection is established"
+msgstr "Das Plugin zeigt den Status „Verbunden“ in deinem WordPress-Admin an, sobald die Verbindung hergestellt ist"
+
+msgid "Log in to ShopMonitor.io and add your website"
+msgstr "Melde dich bei ShopMonitor.io an und füge deine Website hinzu"
+
+msgid "Install and activate the plugin"
+msgstr "Installiere und aktiviere das Plugin"
+
+msgid " Easy Setup: No API key required in WordPress - just install, activate, and connect via the ShopMonitor.io web app"
+msgstr " Einfache Einrichtung: Kein API-Key in WordPress erforderlich - einfach installieren, aktivieren und über die ShopMonitor.io-Weboberfläche verbinden"
+
+msgid " No Manual Testing: Stop clicking through your own checkout to verify it works - ShopMonitor does it for you"
+msgstr " Kein manuelles Testen: Hör auf, deinen Checkout selbst durchzuklicken, um zu prüfen, ob er funktioniert - ShopMonitor erledigt das für dich"
+
+msgid " Peace of Mind: Continuous automated monitoring means you always know your shop is working"
+msgstr " Sorgenfreiheit: Kontinuierliche automatisierte Überwachung bedeutet, dass du immer weißt, ob dein Shop funktioniert"
+
+msgid " Catch Issues Early: Know about broken checkouts, failed form submissions, or login problems before your customers do"
+msgstr " Probleme früh erkennen: Erfahre von defekten Checkouts, fehlgeschlagenen Formular-Absendungen oder Login-Problemen, bevor es deine Kunden tun"
+
+msgid " Spam & Captcha Bypass: Automatically bypasses spam protection and captcha checks (e.g. Cloudflare Turnstile, hCaptcha, CleanTalk, reCAPTCHA) during ShopMonitor test runs, so automated tests are not blocked"
+msgstr " Spam- und Captcha-Umgehung: Umgeht während ShopMonitor-Testläufen automatisch Spam-Schutz und Captcha-Prüfungen (z. B. Cloudflare Turnstile, hCaptcha, CleanTalk, reCAPTCHA), damit automatisierte Tests nicht blockiert werden"
+
+msgid " Direct Links: Quick links to the ShopMonitor.io web app to view monitoring runs, history, and results"
+msgstr " Direkte Links: Schnelle Links zur ShopMonitor.io-Weboberfläche, um Überwachungsläufe, Verlauf und Ergebnisse anzuzeigen"
+
+msgid " Form Integration Detection: The plugin detects which form plugins are active and shows their names so ShopMonitor knows what to test"
+msgstr " Formular-Integrationserkennung: Das Plugin erkennt, welche Formular-Plugins aktiv sind, und zeigt deren Namen an, damit ShopMonitor weiß, was getestet werden soll"
+
+msgid " Form tests: track whether confirmation emails were successfully sent during ShopMonitor test runs and report the result via the monitoring API"
+msgstr " Formular-Tests: Verfolgen, ob Bestätigungs-E-Mails während ShopMonitor-Testläufen erfolgreich gesendet wurden, und das Ergebnis über die Überwachungs-API melden"
+
+msgid " Login Flow Monitoring: Automated checks for your WordPress login area"
+msgstr " Login-Ablauf-Überwachung: Automatisierte Prüfungen für deinen WordPress-Login-Bereich"
+
+msgid " Contact Form Testing: Automatically test form submissions and verify that emails are delivered - supports Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Ninja Forms, Formidable Forms, Forminator, and WS Form"
+msgstr " Kontaktformular-Tests: Formular-Absendungen automatisch testen und prüfen, ob E-Mails zugestellt werden - unterstützt Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Ninja Forms, Formidable Forms, Forminator und WS Form"
+
+msgid " WooCommerce Checkout Monitoring: Automated end-to-end tests for add-to-cart flows and the full checkout process, including both classic and block-based checkouts"
+msgstr " WooCommerce-Checkout-Überwachung: Automatisierte End-to-End-Tests für Warenkorb- und den vollständigen Checkout-Prozess, einschließlich klassischer und blockbasierter Checkouts"
+
+msgid " Connection Status: See at a glance whether your site is connected to ShopMonitor.io - right from the WordPress admin and dashboard widget"
+msgstr " Verbindungsstatus: Sieh auf einen Blick, ob deine Website mit ShopMonitor.io verbunden ist - direkt im WordPress-Admin und Dashboard-Widget"
+
+msgid "External services"
+msgstr "Externe Dienste"
+
+msgid "Privacy Policy"
+msgstr "Datenschutzerklärung"
+
+msgid "Supported Integrations"
+msgstr "Unterstützte Integrationen"
+
+msgid "How It Works"
+msgstr "So funktioniert es"
+
+msgid "Benefits"
+msgstr "Vorteile"
+
+msgid "Key Features"
+msgstr "Hauptfunktionen"
+
+msgid "ShopMonitor.io web app - monitoring runs and results overview"
+msgstr "ShopMonitor.io-Weboberfläche - Übersicht über Überwachungsläufe und Ergebnisse"
+
+msgid "ShopMonitor admin page - connection status and detected form plugins"
+msgstr "ShopMonitor-Admin-Seite - Verbindungsstatus und erkannte Formular-Plugins"
+
+msgid "WordPress dashboard widget - connection status and active integrations"
+msgstr "WordPress-Dashboard-Widget - Verbindungsstatus und aktive Integrationen"
+
+msgid "Initial release"
+msgstr "Erstveröffentlichung"
+
+msgid "WooCommerce: added support for ShopMonitor test payment gateway (classic and block checkout), test product management, test order cleanup, and store capability detection"
+msgstr "WooCommerce: Unterstützung für ShopMonitor-Test-Zahlungsgateway (klassischer und Block-Checkout), Testprodukt-Verwaltung, Bereinigung von Testbestellungen und Erkennung von Shop-Fähigkeiten hinzugefügt"
+
+msgid "Removed account API key requirement; admin now shows connected status and form integration names only"
+msgstr "API-Key-Pflicht für das Konto entfernt; Admin zeigt jetzt nur noch Verbindungsstatus und Namen der Formular-Integrationen"
+
+msgid "Form tests: server-side submission tracking for ShopMonitor test runs - ShopMonitor can now confirm that a form was successfully processed on the server side before completing a test run"
+msgstr "Formular-Tests: serverseitiges Tracking von Absendungen für ShopMonitor-Testläufe - ShopMonitor kann jetzt bestätigen, dass ein Formular serverseitig erfolgreich verarbeitet wurde, bevor ein Testlauf abgeschlossen wird"
+
+msgid "WPForms: disable third-party provider integrations and limit notification emails during test runs to avoid side effects"
+msgstr "WPForms: Drittanbieter-Integrationen deaktivieren und Benachrichtigungs-E-Mails während Testläufen einschränken, um Nebenwirkungen zu vermeiden"
+
+msgid "Spam/captcha: added bypass support for Simple Cloudflare Turnstile, hCaptcha, and Perfmatters; exclude ShopMonitor test gateway from Turnstile payment-method checks"
+msgstr "Spam/Captcha: Umgehungsunterstützung für Simple Cloudflare Turnstile, hCaptcha und Perfmatters hinzugefügt; ShopMonitor-Test-Gateway von Turnstile-Zahlungsmethoden-Prüfungen ausgenommen"
+
+msgid "Form tests: track whether confirmation emails were successfully sent during ShopMonitor test runs"
+msgstr "Formular-Tests: Verfolgen, ob Bestätigungs-E-Mails während ShopMonitor-Testläufen erfolgreich gesendet wurden"

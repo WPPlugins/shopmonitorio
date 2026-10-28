@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Backward compatibility — hooks are registered from ShopMonitor_Test_Context::load_integrations().
+ * Backward compatibility - hooks are registered from ShopMonitor_Test_Context::load_integrations().
  */
 class ShopMonitor_CF7 {
 

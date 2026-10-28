@@ -65,62 +65,49 @@ class ShopMonitor_IP_Whitelist {
 		return isset( $_SERVER[ $key ] ) ? wp_strip_all_tags( wp_unslash( $_SERVER[ $key ] ) ) : '';
 	}
 
+	const OPTION_IPS = 'shopmonitor_worker_ips';
+
 	/**
-	 * Cached list of worker IPs from API.
+	 * Worker IP list stored by the authenticated plugin route.
 	 *
-	 * @return string[]|null Null on fetch failure.
+	 * @return string[]
 	 */
 	public static function get_worker_ips() {
-		$cached = get_transient( self::TRANSIENT_IPS );
-		if ( is_array( $cached ) ) {
-			return $cached;
+		$stored = get_option( self::OPTION_IPS, array() );
+		if ( ! is_array( $stored ) ) {
+			return array();
 		}
-
-		$api = ShopMonitor_API::instance();
-		$url = $api->get_api_url() . '/api/helper/whitelist.json';
-
-		$response = wp_remote_get(
-			$url,
-			array(
-				'timeout' => 15,
-				'headers' => array( 'Accept' => 'application/json' ),
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return null;
-		}
-
-		$code = wp_remote_retrieve_response_code( $response );
-		$body = wp_remote_retrieve_body( $response );
-		if ( $code < 200 || $code >= 300 || ! is_string( $body ) ) {
-			return null;
-		}
-
-		$data = json_decode( $body, true );
-		if ( ! is_array( $data ) || empty( $data['ipAddresses'] ) || ! is_array( $data['ipAddresses'] ) ) {
-			return null;
-		}
-
 		$ips = array();
-		foreach ( $data['ipAddresses'] as $ip ) {
+		foreach ( $stored as $ip ) {
 			if ( ! is_string( $ip ) ) {
 				continue;
 			}
 			$ip = trim( $ip );
-			// Never add loopback addresses to the remotely-reachable allowlist —
-			// an attacker can spoof X-Forwarded-For to '127.0.0.1' and bypass the
-			// check. Loopback is only meaningful on REMOTE_ADDR when the worker
-			// truly runs on the same host (handled naturally by REMOTE_ADDR).
 			if ( filter_var( $ip, FILTER_VALIDATE_IP ) && ! self::is_loopback_ip( $ip ) ) {
 				$ips[] = $ip;
 			}
 		}
+		return array_values( array_unique( $ips ) );
+	}
 
-		$ips = array_values( array_unique( $ips ) );
-		set_transient( self::TRANSIENT_IPS, $ips, self::IP_CACHE_TTL );
-
-		return $ips;
+	/**
+	 * Persist a JWT-pushed worker IP list.
+	 *
+	 * @param string[] $ips IP addresses.
+	 * @return void
+	 */
+	public static function store_worker_ips( $ips ) {
+		$clean = array();
+		foreach ( $ips as $ip ) {
+			if ( ! is_string( $ip ) ) {
+				continue;
+			}
+			$ip = trim( $ip );
+			if ( filter_var( $ip, FILTER_VALIDATE_IP ) && ! self::is_loopback_ip( $ip ) ) {
+				$clean[] = $ip;
+			}
+		}
+		update_option( self::OPTION_IPS, array_values( array_unique( $clean ) ), false );
 	}
 
 	/**

@@ -60,7 +60,7 @@ class ShopMonitor_API {
 	 * Validate and normalize base URL option.
 	 *
 	 * Intentionally does not use wp_http_validate_url(): only ports 80, 443, 8080
-	 * are allowed there (http_allowed_safe_ports filter) — local APIs often use
+	 * are allowed there (http_allowed_safe_ports filter) - local APIs often use
 	 * 3011/3000 and would otherwise be rejected and replaced by the production URL.
 	 *
 	 * @param mixed  $value Raw option value.

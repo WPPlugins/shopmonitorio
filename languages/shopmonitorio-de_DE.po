@@ -31,7 +31,7 @@ msgstr "https://www.shopmonitor.io"
 #. Description of the plugin
 #: shopmonitorio.php
 msgid "Shows your ShopMonitor test status in the WordPress dashboard with links to the web app."
-msgstr "Zeigt den Status deiner ShopMonitor-Tests im WordPress-Dashboard — mit Links zur Weboberflaeche."
+msgstr "Zeigt den Status deiner ShopMonitor-Tests im WordPress-Dashboard - mit Links zur Weboberflaeche."
 
 #: includes/class-shopmonitor-admin.php:192
 #: includes/class-shopmonitor-api.php:232
@@ -153,8 +153,8 @@ msgstr "Runs ansehen"
 #. translators: 1: first row number, 2: last row number, 3: total rows
 #: includes/class-shopmonitor-admin.php:826
 #, php-format
-msgid "Showing %1$d–%2$d of %3$d"
-msgstr "Zeige %1$d–%2$d von %3$d"
+msgid "Showing %1$d-%2$d of %3$d"
+msgstr "Zeige %1$d-%2$d von %3$d"
 
 #: includes/class-shopmonitor-admin.php:832
 msgid "No items"

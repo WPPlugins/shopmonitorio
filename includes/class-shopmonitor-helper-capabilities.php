@@ -69,9 +69,15 @@ class ShopMonitor_Helper_Capabilities {
 	}
 
 	/**
-	 * Whether at least one form integration is active (plugin present + module enabled).
-	 * Used to signal server-side form submission tracking availability.
+	 * Whether the plugin can record Shop Email rows for Email Check.
 	 *
+	 * @return bool
+	 */
+	public static function has_email_tracking() {
+		return true;
+	}
+
+	/**
 	 * @return bool
 	 */
 	public static function has_form_submission_tracking() {
@@ -193,7 +199,7 @@ class ShopMonitor_Helper_Capabilities {
 	}
 
 	/**
-	 * Wordfence, Solid Security, AIOWPS, Defender — at least one active.
+	 * Wordfence, Solid Security, AIOWPS, Defender - at least one active.
 	 *
 	 * @return bool
 	 */
@@ -281,6 +287,7 @@ class ShopMonitor_Helper_Capabilities {
 			'shopmonitor/v1/plugin-version',
 			'shopmonitor/v1/helper-capabilities',
 			'shopmonitor/v1/form-submission',
+			'shopmonitor/v1/shop-emails',
 			'shopmonitor/v1/store/products',
 			'shopmonitor/v1/store/active-gateways',
 			'shopmonitor/v1/store/cart-details',

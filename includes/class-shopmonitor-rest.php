@@ -87,7 +87,7 @@ class ShopMonitor_Rest {
 	/**
 	 * Whether the current request is a ShopMonitor REST request.
 	 *
-	 * Uses `$GLOBALS['wp']->query_vars['rest_route']` only — the value
+	 * Uses `$GLOBALS['wp']->query_vars['rest_route']` only - the value
 	 * `rest_api_loaded()` hands to `WP_REST_Server::serve_request()`.
 	 *
 	 * @return bool
@@ -182,6 +182,16 @@ class ShopMonitor_Rest {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/worker-ips',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'rest_worker_ips' ),
+				'permission_callback' => array( __CLASS__, 'permission_jwt_nonce' ),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/helper-capabilities',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
@@ -196,6 +206,24 @@ class ShopMonitor_Rest {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( __CLASS__, 'rest_form_submission' ),
+				'permission_callback' => array( __CLASS__, 'permission_jwt_nonce' ),
+				'args'                => array(
+					'test_id' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+						'validate_callback' => array( __CLASS__, 'validate_uuid_param' ),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/shop-emails',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'rest_shop_emails' ),
 				'permission_callback' => array( __CLASS__, 'permission_jwt_nonce' ),
 				'args'                => array(
 					'test_id' => array(
@@ -359,6 +387,21 @@ class ShopMonitor_Rest {
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
 	 */
+	public static function rest_worker_ips( $request ) {
+		$raw = $request->get_json_params();
+		$list = array();
+		if ( is_array( $raw ) && isset( $raw['ipAddresses'] ) && is_array( $raw['ipAddresses'] ) ) {
+			$list = $raw['ipAddresses'];
+		}
+		ShopMonitor_IP_Whitelist::store_worker_ips( $list );
+		return new \WP_REST_Response(
+			array(
+				'stored' => count( ShopMonitor_IP_Whitelist::get_worker_ips() ),
+			),
+			200
+		);
+	}
+
 	public static function rest_helper_capabilities( $request ) {
 		unset( $request );
 		return new \WP_REST_Response(
@@ -369,6 +412,37 @@ class ShopMonitor_Rest {
 				'woo'                     => ShopMonitor_Helper_Capabilities::get_woo(),
 				'routes'                  => ShopMonitor_Helper_Capabilities::get_route_paths(),
 				'formSubmissionTracking'  => ShopMonitor_Helper_Capabilities::has_form_submission_tracking(),
+				'emailTracking'           => ShopMonitor_Helper_Capabilities::has_email_tracking(),
+			),
+			200
+		);
+	}
+
+	/**
+	 * Shop Email rows for a test run (Email Check observation).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public static function rest_shop_emails( $request ) {
+		$test_id = sanitize_text_field( (string) $request->get_param( 'test_id' ) );
+		$rows    = ShopMonitor_Shop_Email::list_by_test_id( $test_id );
+
+		$emails = array();
+		foreach ( $rows as $row ) {
+			$emails[] = array(
+				'kind'      => isset( $row->kind ) ? (string) $row->kind : 'other',
+				'recipient' => isset( $row->recipient ) ? (string) $row->recipient : '',
+				'subject'   => isset( $row->subject ) ? (string) $row->subject : '',
+				'outcome'   => isset( $row->outcome ) ? (string) $row->outcome : '',
+				'error'     => isset( $row->error ) ? (string) $row->error : '',
+			);
+		}
+
+		return new \WP_REST_Response(
+			array(
+				'test_id' => $test_id,
+				'emails'  => $emails,
 			),
 			200
 		);

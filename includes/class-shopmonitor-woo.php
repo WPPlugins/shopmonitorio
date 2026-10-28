@@ -131,12 +131,17 @@ class ShopMonitor_Woo {
 	 * Whether the test payment gateway may be exposed for this request.
 	 *
 	 * REST JWT store routes stay open without a browser bot UUID.
-	 * Browser/checkout path requires bot context plus a valid UUID test id.
+	 * A verified run token (X-ShopMonitor-Auth plus matching test id) exposes the
+	 * gateway without the master switch or a worker-IP match.
+	 * The legacy browser path still requires bot context plus a valid UUID test id.
 	 *
 	 * @return bool
 	 */
 	public static function can_expose_test_gateway() {
 		if ( ShopMonitor_Test_Context::is_shopmonitor_plugin_rest_request() ) {
+			return true;
+		}
+		if ( ShopMonitor_Test_Context::has_valid_run_token() ) {
 			return true;
 		}
 		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
@@ -164,11 +169,7 @@ class ShopMonitor_Woo {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;
 		}
-		// Blocks checkout is browser-only; require bot context + valid UUID test id.
-		if ( ! ShopMonitor_Test_Context::is_bot_request() ) {
-			return;
-		}
-		if ( '' === ShopMonitor_Test_Context::get_test_id() ) {
+		if ( ! self::can_expose_test_gateway() ) {
 			return;
 		}
 		require_once SHOPMONITOR_PLUGIN_DIR . 'includes/woocommerce/class-shopmonitor-blocks-payment-gateway.php';
@@ -226,6 +227,15 @@ class ShopMonitor_Woo {
 	 */
 	public static function filter_admin_email_recipient( $recipient, $order = null ) {
 		if ( $order && self::is_shopmonitor_order( $order ) ) {
+			$hook = current_filter();
+			if ( is_string( $hook ) && preg_match( '/woocommerce_email_recipient_(.+)/', $hook, $matches ) ) {
+				ShopMonitor_Shop_Email::maybe_record_owner_withheld(
+					$order,
+					isset( $matches[1] ) ? (string) $matches[1] : '',
+					$recipient,
+					null
+				);
+			}
 			return '';
 		}
 		return $recipient;
@@ -402,7 +412,7 @@ class ShopMonitor_Woo {
 	}
 
 	/**
-	 * Filter: mailchimp_should_push_order — block Single_Order enqueue for test orders.
+	 * Filter: mailchimp_should_push_order - block Single_Order enqueue for test orders.
 	 *
 	 * @param mixed $order_id Order ID, or false if already blocked.
 	 * @return mixed
@@ -616,6 +626,17 @@ class ShopMonitor_Woo {
 			$test_id = ShopMonitor_Test_Context::get_test_id();
 			if ( '' !== $test_id ) {
 				$order->update_meta_data( self::TEST_ID_META, $test_id );
+			}
+			$claims = ShopMonitor_Test_Context::get_email_control_claims();
+			if ( is_array( $claims ) ) {
+				$order->update_meta_data(
+					ShopMonitor_Shop_Email::META_EMAIL_CHECK,
+					! empty( $claims['emailCheck'] ) ? '1' : '0'
+				);
+				$order->update_meta_data(
+					ShopMonitor_Shop_Email::META_EMAIL_BLOCKING,
+					! empty( $claims['emailBlocking'] ) ? '1' : '0'
+				);
 			}
 		}
 	}
@@ -1146,6 +1167,10 @@ class ShopMonitor_Woo {
 					self::clear_test_user_option();
 				}
 			}
+		}
+
+		if ( '' !== $test_id ) {
+			ShopMonitor_Shop_Email::delete_by_test_id( $test_id );
 		}
 
 		return array(

@@ -22,6 +22,7 @@ class ShopMonitor_Installer {
 	public static function activate() {
 		ShopMonitor_Nonce::create_table();
 		ShopMonitor_Form_Submission::create_table();
+		ShopMonitor_Shop_Email::create_table();
 		ShopMonitor_Nonce::schedule_cron();
 		if ( class_exists( 'ShopMonitor_Woo' ) ) {
 			ShopMonitor_Woo::schedule_cron();
@@ -61,6 +62,13 @@ class ShopMonitor_Installer {
 		$sub_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $sub_table ) );
 		if ( $sub_exists !== $sub_table ) {
 			ShopMonitor_Form_Submission::create_table();
+		}
+
+		$shop_email_table = ShopMonitor_Shop_Email::table_name();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Existence check for a custom table on upgrade; not cacheable.
+		$shop_email_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $shop_email_table ) );
+		if ( $shop_email_exists !== $shop_email_table ) {
+			ShopMonitor_Shop_Email::create_table();
 		}
 
 		ShopMonitor_Form_Submission::maybe_upgrade_schema();

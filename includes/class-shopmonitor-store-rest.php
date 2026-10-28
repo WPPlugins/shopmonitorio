@@ -478,9 +478,6 @@ class ShopMonitor_Store_Rest {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function rest_orders_cleanup( $request ) {
-		if ( ! ShopMonitor_Woo::is_available() ) {
-			return self::woo_error();
-		}
 		$body = $request->get_json_params();
 		if ( ! is_array( $body ) ) {
 			$body = array();
@@ -490,6 +487,24 @@ class ShopMonitor_Store_Rest {
 		$test_id = isset( $body['testId'] ) ? sanitize_text_field( (string) $body['testId'] ) : '';
 		if ( '' !== $test_id && ! ShopMonitor_JWT::is_valid_uuid( $test_id ) ) {
 			return new \WP_Error( 'shopmonitor_bad_request', __( 'testId must be a UUID.', 'shopmonitorio' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! ShopMonitor_Woo::is_available() ) {
+			if ( '' !== $test_id ) {
+				ShopMonitor_Shop_Email::delete_by_test_id( $test_id );
+				return new \WP_REST_Response(
+					array(
+						'data' => array(
+							'deletedOrderIds'    => array(),
+							'skippedOrderIds'    => array(),
+							'deletedCustomerIds' => array(),
+							'errors'             => array(),
+						),
+					),
+					200
+				);
+			}
+			return self::woo_error();
 		}
 
 		$out = ShopMonitor_Woo::cleanup_orders( $order_id ? $order_id : null, $delete_customer, '' !== $test_id ? $test_id : null );
