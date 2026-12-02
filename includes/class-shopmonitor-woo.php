@@ -63,6 +63,10 @@ class ShopMonitor_Woo {
 
 		add_filter( 'query_loop_block_query_vars', array( __CLASS__, 'filter_exclude_test_product_query' ), 10, 1 );
 		add_filter( 'qi_addons_for_elementor_filter_query_params', array( __CLASS__, 'filter_exclude_test_product_query' ), 10, 1 );
+		add_action( 'pre_get_posts', array( __CLASS__, 'filter_admin_product_list' ) );
+		add_filter( 'wp_count_posts', array( __CLASS__, 'filter_admin_product_counts' ), 10, 3 );
+		add_filter( 'woocommerce_json_search_found_products', array( __CLASS__, 'filter_json_product_search' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_normalize_stored_test_product' ) );
 
 		add_action( 'woocommerce_new_order', array( __CLASS__, 'stamp_order_meta' ), self::STAMP_PRIORITY, 1 );
 		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'stamp_order_meta' ), self::STAMP_PRIORITY, 1 );
@@ -591,6 +595,186 @@ class ShopMonitor_Woo {
 	}
 
 	/**
+	 * Whether the WordPress products screen should omit the test product.
+	 *
+	 * A direct ID lookup stays untouched so the stored product can still be loaded.
+	 *
+	 * @param string $post_type     Query post type.
+	 * @param bool   $is_main_query Whether this is the main admin query.
+	 * @param bool   $lookup_by_id  True when the query asks for one post by ID.
+	 * @return bool
+	 */
+	public static function admin_product_list_should_exclude( $post_type, $is_main_query, $lookup_by_id ) {
+		return 'product' === $post_type && (bool) $is_main_query && ! $lookup_by_id;
+	}
+
+	/**
+	 * Hide the test product from the wp-admin products list.
+	 *
+	 * @param WP_Query $query Main query.
+	 * @return void
+	 */
+	public static function filter_admin_product_list( $query ) {
+		if ( ! is_admin() || ! is_object( $query ) || ! method_exists( $query, 'is_main_query' ) ) {
+			return;
+		}
+		if ( ! method_exists( $query, 'get' ) || ! method_exists( $query, 'set' ) ) {
+			return;
+		}
+		$post_type = $query->get( 'post_type' );
+		$lookup    = (int) $query->get( 'p' ) > 0;
+		if ( ! self::admin_product_list_should_exclude( is_string( $post_type ) ? $post_type : '', $query->is_main_query(), $lookup ) ) {
+			return;
+		}
+		$product_id = (int) get_option( self::OPTION_TEST_PRODUCT, 0 );
+		if ( $product_id <= 0 ) {
+			return;
+		}
+		$vars = self::exclude_test_product_from_query_vars(
+			array( 'post__not_in' => $query->get( 'post__not_in' ) ),
+			$product_id
+		);
+		$query->set( 'post__not_in', $vars['post__not_in'] );
+	}
+
+	/**
+	 * Drop one product from a wp_count_posts result without mutating the cached object.
+	 *
+	 * @param object $counts         Counts keyed by post status.
+	 * @param string $product_status Status of the product to hide.
+	 * @return object
+	 */
+	public static function adjust_admin_product_counts( $counts, $product_status ) {
+		if ( ! is_object( $counts ) || ! is_string( $product_status ) || '' === $product_status || ! isset( $counts->$product_status ) ) {
+			return $counts;
+		}
+		$copy                   = clone $counts;
+		$copy->$product_status  = (string) max( 0, (int) $copy->$product_status - 1 );
+		return $copy;
+	}
+
+	/**
+	 * Keep the Products screen counts in line with the hidden test product.
+	 *
+	 * @param object $counts Counts by status.
+	 * @param string $type   Post type.
+	 * @param string $perm   Permission filter (unused).
+	 * @return object
+	 */
+	public static function filter_admin_product_counts( $counts, $type, $perm ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
+		if ( 'product' !== $type || ! is_admin() || ! is_object( $counts ) ) {
+			return $counts;
+		}
+		$product_id = (int) get_option( self::OPTION_TEST_PRODUCT, 0 );
+		if ( $product_id <= 0 || ! function_exists( 'get_post_status' ) ) {
+			return $counts;
+		}
+		$status = get_post_status( $product_id );
+		if ( ! is_string( $status ) ) {
+			return $counts;
+		}
+		return self::adjust_admin_product_counts( $counts, $status );
+	}
+
+	/**
+	 * Remove the test product from an admin product search map.
+	 *
+	 * @param array<int|string,string> $products   Product id => label.
+	 * @param int                      $product_id Test product id.
+	 * @return array<int|string,string>
+	 */
+	public static function exclude_test_product_from_search_results( array $products, $product_id ) {
+		$product_id = (int) $product_id;
+		if ( $product_id <= 0 ) {
+			return $products;
+		}
+		$out = $products;
+		unset( $out[ $product_id ] );
+		return $out;
+	}
+
+	/**
+	 * Filter: WooCommerce admin product JSON search.
+	 *
+	 * @param array<int|string,string> $products Product id => label.
+	 * @return array<int|string,string>
+	 */
+	public static function filter_json_product_search( $products ) {
+		if ( ! is_array( $products ) ) {
+			return $products;
+		}
+		return self::exclude_test_product_from_search_results( $products, (int) get_option( self::OPTION_TEST_PRODUCT, 0 ) );
+	}
+
+	/**
+	 * A managed or sold-out test product must be corrected before the next purchase.
+	 *
+	 * @param string $manage_stock Stored _manage_stock value (yes/no).
+	 * @param string $stock_status Stored _stock_status value.
+	 * @return bool
+	 */
+	public static function test_product_needs_stock_fix( $manage_stock, $stock_status ) {
+		return 'no' !== (string) $manage_stock || 'instock' !== (string) $stock_status;
+	}
+
+	/**
+	 * Keep the test product purchasable without a finite stock count, and hidden from the catalog.
+	 *
+	 * @param object $product WC_Product-like object.
+	 * @return object
+	 */
+	public static function normalize_test_product( $product ) {
+		if ( ! is_object( $product ) || ! method_exists( $product, 'get_manage_stock' ) || ! method_exists( $product, 'set_manage_stock' ) ) {
+			return $product;
+		}
+		$dirty = false;
+		if ( $product->get_manage_stock() ) {
+			$product->set_manage_stock( false );
+			$dirty = true;
+		}
+		if ( method_exists( $product, 'get_stock_status' ) && method_exists( $product, 'set_stock_status' ) && 'instock' !== $product->get_stock_status() ) {
+			$product->set_stock_status( 'instock' );
+			$dirty = true;
+		}
+		if ( method_exists( $product, 'get_catalog_visibility' ) && method_exists( $product, 'set_catalog_visibility' ) && 'hidden' !== $product->get_catalog_visibility() ) {
+			$product->set_catalog_visibility( 'hidden' );
+			$dirty = true;
+		}
+		if ( $dirty && method_exists( $product, 'save' ) ) {
+			$product->save();
+		}
+		return $product;
+	}
+
+	/**
+	 * Correct an existing test product once wp-admin loads.
+	 *
+	 * @return void
+	 */
+	public static function maybe_normalize_stored_test_product() {
+		if ( ! is_admin() || ! function_exists( 'wc_get_product' ) || ! function_exists( 'get_post_meta' ) ) {
+			return;
+		}
+		$product_id = (int) get_option( self::OPTION_TEST_PRODUCT, 0 );
+		if ( $product_id <= 0 ) {
+			return;
+		}
+		$manage         = (string) get_post_meta( $product_id, '_manage_stock', true );
+		$status         = (string) get_post_meta( $product_id, '_stock_status', true );
+		$visibility_ok  = function_exists( 'has_term' )
+			&& has_term( 'exclude-from-catalog', 'product_visibility', $product_id )
+			&& has_term( 'exclude-from-search', 'product_visibility', $product_id );
+		if ( ! self::test_product_needs_stock_fix( $manage, $status ) && $visibility_ok ) {
+			return;
+		}
+		$product = wc_get_product( $product_id );
+		if ( ! $product ) {
+			return;
+		}
+		self::normalize_test_product( $product );
+	}
+
+	/**
 	 * Stamp payment_made_by on bot-created orders when the gateway did not.
 	 *
 	 * @param int $order_id Order ID.
@@ -858,14 +1042,14 @@ class ShopMonitor_Woo {
 	}
 
 	/**
-	 * Ensure test product exists (published by default, hidden catalog).
+	 * Ensure test product exists (published, hidden from catalog and the products list, no stock count).
 	 *
 	 * @return \WC_Product|false
 	 */
 	public static function ensure_test_product() {
 		$p = self::get_test_product();
 		if ( $p ) {
-			return $p;
+			return self::normalize_test_product( $p );
 		}
 		if ( ! class_exists( 'WC_Product_Simple' ) ) {
 			return false;
@@ -876,9 +1060,8 @@ class ShopMonitor_Woo {
 		$product->set_short_description( __( 'Automated testing product for ShopMonitor.', 'shopmonitorio' ) );
 		$product->set_regular_price( '1.00' );
 		$product->set_price( '1.00' );
+		$product->set_manage_stock( false );
 		$product->set_stock_status( 'instock' );
-		$product->set_manage_stock( true );
-		$product->set_stock_quantity( 99 );
 		$product->set_catalog_visibility( 'hidden' );
 		$id = $product->save();
 		if ( $id ) {
@@ -1099,6 +1282,40 @@ class ShopMonitor_Woo {
 	}
 
 	/**
+	 * Put reduced stock and any checkout hold back before a test order is hard-deleted.
+	 *
+	 * WooCommerce restores stock on cancelled, pending, and failed. A hard delete does not.
+	 * The increase no-ops unless this order reduced stock. The product save then sets
+	 * availability from the restored quantity.
+	 *
+	 * @param object        $order          WC_Order-like object.
+	 * @param callable|null $increase_stock Optional stand-in for wc_maybe_increase_stock_levels.
+	 * @param callable|null $release_hold   Optional stand-in for wc_release_stock_for_order.
+	 * @return void
+	 */
+	public static function restore_stock_for_deleted_test_order( $order, $increase_stock = null, $release_hold = null ) {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'get_id' ) ) {
+			return;
+		}
+		$order_id = (int) $order->get_id();
+		if ( $order_id <= 0 ) {
+			return;
+		}
+		if ( null === $increase_stock && function_exists( 'wc_maybe_increase_stock_levels' ) ) {
+			$increase_stock = 'wc_maybe_increase_stock_levels';
+		}
+		if ( is_callable( $increase_stock ) ) {
+			$increase_stock( $order_id );
+		}
+		if ( null === $release_hold && function_exists( 'wc_release_stock_for_order' ) ) {
+			$release_hold = 'wc_release_stock_for_order';
+		}
+		if ( is_callable( $release_hold ) ) {
+			$release_hold( $order );
+		}
+	}
+
+	/**
 	 * @param int|null    $single_order_id     Optional single order.
 	 * @param bool        $delete_customer     Delete managed test customer if no orders left.
 	 * @param string|null $test_id             Optional run UUID.
@@ -1135,6 +1352,7 @@ class ShopMonitor_Woo {
 				$skipped_order_ids[] = (int) $oid;
 				continue;
 			}
+			self::restore_stock_for_deleted_test_order( $order );
 			self::mark_deleted_test_order( (int) $oid );
 			if ( $order->delete( true ) ) {
 				$deleted_order_ids[] = (int) $oid;

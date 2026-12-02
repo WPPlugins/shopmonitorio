@@ -375,7 +375,7 @@ class ShopMonitor_Store_Rest {
 		if ( ! ShopMonitor_Woo::is_available() ) {
 			return self::woo_error();
 		}
-		// Idempotent: creates the hidden product on first GET only; later calls read the stored product.
+		// Idempotent: creates the hidden product on first GET only; later calls keep the same product purchasable without a stock count.
 		$p = ShopMonitor_Woo::ensure_test_product();
 		if ( ! $p ) {
 			return new \WP_Error( 'shopmonitor_woo_error', __( 'Could not ensure test product.', 'shopmonitorio' ), array( 'status' => 500 ) );

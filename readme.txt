@@ -4,7 +4,7 @@ Tags: form monitoring, form testing, woocommerce testing, wordpress testing, sit
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -89,6 +89,11 @@ You will be alerted via the ShopMonitor.io web app. You can configure notificati
 
 
 == Changelog ==
+
+= 1.3.1 =
+* Stock for products in a ShopMonitor test order is restored when the test order is removed.
+* The ShopMonitor test product no longer tracks stock, so it can't sell out during monitoring.
+* The ShopMonitor test product no longer shows up in your WooCommerce product list and product search.
 
 = 1.3.0 =
 * Security: tighter checks so the test payment method is only used during a real ShopMonitor checkout test, and so the plugin recognizes monitoring visits from ShopMonitor itself.
